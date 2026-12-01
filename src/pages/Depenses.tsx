@@ -11,6 +11,7 @@ import { useAjoutRapide } from '../components/AjoutRapide'
 import { Bouton, BoutonRond, Carte, Champ, classeSaisie, Jauge, Page, Panneau } from '../components/ui'
 import { IcChevron, IcFermer, IcImporter, IcPlus, IcRetour } from '../components/Icones'
 import { Enveloppe, PanneauLigne } from './Budget'
+import { lignesDuMois } from '../budget'
 
 const moisDe = (date: string) => date.slice(0, 7)
 const libelleMois = (m: string) => {
@@ -62,7 +63,7 @@ export default function Depenses() {
   const duMois = useMemo(() => (operations ?? []).filter((o) => moisDe(o.date) === mois), [operations, mois])
   const quotidien = useMemo(() => duMois.filter(estQuotidien), [duMois, parId]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const enveloppes = useMemo(() => (lignes ?? []).filter((l) => l.groupe === 'variable').sort((a, b) => a.ordre - b.ordre), [lignes])
+  const enveloppes = useMemo(() => lignesDuMois(lignes ?? [], mois).filter((l) => l.groupe === 'variable').sort((a, b) => a.ordre - b.ordre), [lignes, mois])
   const suivi = useMemo(() => {
     const parCat = new Map<string, number>()
     for (const o of quotidien) parCat.set(o.categorieId, (parCat.get(o.categorieId) ?? 0) - o.montant)
@@ -217,7 +218,7 @@ export default function Depenses() {
       <PanneauImport ouvert={importOuvert} onFermer={() => ouvrirImport(false)} />
       {edition && <PanneauOperation op={edition} categories={categories} onFermer={() => setEdition(null)} />}
       {enveloppe && (
-        <PanneauLigne groupe="variable" ligne={enveloppe === 'nouvelle' ? undefined : enveloppe} lignes={lignes} ops={operations} categories={categories} onFermer={() => setEnveloppe(null)} />
+        <PanneauLigne groupe="variable" ligne={enveloppe === 'nouvelle' ? undefined : enveloppe} lignes={lignes} ops={operations} categories={categories} mois={mois} onFermer={() => setEnveloppe(null)} />
       )}
     </Page>
   )

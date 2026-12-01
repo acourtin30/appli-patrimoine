@@ -86,6 +86,12 @@ export interface LigneBudget extends Base {
   /** Pour reconnaître l'opération sur les relevés (ex. « BOUYGUES ») */
   motCle?: string
   ordre: number
+  /** Premier mois où la ligne s'applique (AAAA-MM) ; absent = depuis toujours */
+  debut?: string
+  /** Dernier mois où la ligne s'applique ; absent = sans fin */
+  fin?: string
+  /** Changements pour un seul mois : autre montant, ou ligne retirée ce mois-là */
+  exceptions?: Record<string, { montant?: number; nom?: string; jour?: number; retiree?: boolean }>
 }
 
 export type TypeEnveloppe = 'PEA' | 'CTO' | 'AV' | 'PER' | 'Crypto' | 'Autre'

@@ -1,7 +1,57 @@
 import { libelleLisible, motCleSuggere, normaliser } from './categories'
-import { arrondi, type Categorie, type LigneBudget, type Operation } from './db'
+import { arrondi, db, nouvelId, type Categorie, type LigneBudget, type Operation } from './db'
 
 export const moisDe = (date: string) => date.slice(0, 7)
+
+export const moisPrecedent = (m: string) => {
+  const d = new Date(`${m}-01T12:00:00`)
+  d.setMonth(d.getMonth() - 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
+/** Les lignes du budget telles qu'elles s'appliquent à un mois (période de validité et changements ponctuels). */
+export function lignesDuMois(lignes: LigneBudget[], mois: string): LigneBudget[] {
+  return lignes
+    .filter((l) => !l.deleted && (!l.debut || l.debut <= mois) && (!l.fin || mois <= l.fin) && !l.exceptions?.[mois]?.retiree)
+    .map((l) => {
+      const e = l.exceptions?.[mois]
+      return e ? { ...l, montant: e.montant ?? l.montant, nom: e.nom ?? l.nom, jour: e.jour ?? l.jour } : l
+    })
+}
+
+export type Portee = 'mois' | 'suite' | 'tous'
+
+/** Enregistre une modification de ligne selon sa portée : ce mois-ci, ce mois et les suivants, ou tous les mois. */
+export async function modifierLigne(ligne: LigneBudget, nouvelle: Omit<LigneBudget, 'id' | 'updatedAt' | 'ordre'>, mois: string, portee: Portee) {
+  const now = Date.now()
+  if (portee === 'mois') {
+    const exceptions = { ...(ligne.exceptions ?? {}), [mois]: { montant: nouvelle.montant, nom: nouvelle.nom, jour: nouvelle.jour } }
+    // Mot-clé et catégorie servent à reconnaître les opérations : ils restent communs à tous les mois
+    await db.budget.put({ ...ligne, motCle: nouvelle.motCle, categorieId: nouvelle.categorieId, exceptions, updatedAt: now })
+    return
+  }
+  if (portee === 'tous' || (ligne.debut ?? '0000-00') >= mois) {
+    const garder = portee === 'tous' ? {} : Object.fromEntries(Object.entries(ligne.exceptions ?? {}).filter(([m]) => m < mois))
+    await db.budget.put({ ...ligne, ...nouvelle, debut: ligne.debut, fin: ligne.fin, exceptions: Object.keys(garder).length ? garder : undefined, updatedAt: now })
+    return
+  }
+  // « Ce mois et les suivants » : l'ancienne version s'arrête le mois d'avant, une nouvelle prend le relais
+  const passees = Object.fromEntries(Object.entries(ligne.exceptions ?? {}).filter(([m]) => m < mois))
+  await db.budget.put({ ...ligne, fin: moisPrecedent(mois), exceptions: Object.keys(passees).length ? passees : undefined, updatedAt: now })
+  await db.budget.put({ ...ligne, ...nouvelle, id: nouvelId(), debut: mois, fin: ligne.fin, exceptions: undefined, updatedAt: now })
+}
+
+/** Retire une ligne selon sa portée. */
+export async function retirerLigne(ligne: LigneBudget, mois: string, portee: Portee) {
+  const now = Date.now()
+  if (portee === 'mois') {
+    await db.budget.put({ ...ligne, exceptions: { ...(ligne.exceptions ?? {}), [mois]: { retiree: true } }, updatedAt: now })
+  } else if (portee === 'tous' || (ligne.debut ?? '0000-00') >= mois) {
+    await db.budget.put({ ...ligne, deleted: true, updatedAt: now })
+  } else {
+    await db.budget.put({ ...ligne, fin: moisPrecedent(mois), updatedAt: now })
+  }
+}
 
 /** L'opération correspond-elle au mot-clé d'une ligne du budget ? */
 export const correspond = (o: Operation, motCle?: string) => !!motCle && normaliser(`${o.brut} ${o.libelle}`).includes(normaliser(motCle))
@@ -29,7 +79,7 @@ export interface SuiviBudget {
 export function suivre(lignes: LigneBudget[], ops: Operation[], categories: Categorie[], mois: string): SuiviBudget {
   const duMois = ops.filter((o) => !o.deleted && !o.fusionneDans && moisDe(o.date) === mois)
   const typeDe = new Map(categories.map((c) => [c.id, c.type]))
-  const actives = lignes.filter((l) => !l.deleted).sort((a, b) => a.ordre - b.ordre)
+  const actives = lignesDuMois(lignes, mois).sort((a, b) => a.ordre - b.ordre)
   const utilisees = new Set<string>()
 
   const suiviFixe = (l: LigneBudget, signe: 1 | -1): SuiviLigne => {

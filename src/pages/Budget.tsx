@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { moyenneCategorie, suggestions, suivre, type SuiviLigne } from '../budget'
+import { lignesDuMois, modifierLigne, moyenneCategorie, retirerLigne, suggestions, suivre, type Portee, type SuiviLigne } from '../budget'
 import { emojiDe } from '../categories'
 import { aujourdhui, db, nouvelId, type Categorie, type GroupeBudget, type LigneBudget } from '../db'
 import { euros, lireMontant } from '../format'
@@ -122,7 +122,7 @@ export default function Budget() {
       {(['entree', 'fixe', 'investissement'] as const).map((g) => (
         <Section key={g} groupe={g} total={suivi.totaux[g === 'entree' ? 'entrees' : g === 'fixe' ? 'fixes' : 'investissements']} onAjouter={() => setEdition({ groupe: g })}>
           {(g === 'entree' ? suivi.entrees : g === 'fixe' ? suivi.fixes : suivi.investissements).map((s, i, l) => (
-            <LigneFixe key={s.ligne.id} s={s} cat={parId.get(s.ligne.categorieId ?? '')} derniere={i === l.length - 1} onClick={() => setEdition({ groupe: g, ligne: s.ligne })} />
+            <LigneFixe key={s.ligne.id} s={s} cat={parId.get(s.ligne.categorieId ?? '')} derniere={i === l.length - 1} mois={mois} onClick={() => setEdition({ groupe: g, ligne: s.ligne })} />
           ))}
         </Section>
       ))}
@@ -133,7 +133,7 @@ export default function Budget() {
         ))}
       </Section>
 
-      {edition && <PanneauLigne groupe={edition.groupe} ligne={edition.ligne} lignes={lignes} ops={ops} categories={categories} onFermer={() => setEdition(null)} />}
+      {edition && <PanneauLigne groupe={edition.groupe} ligne={edition.ligne} lignes={lignes} ops={ops} categories={categories} mois={mois} onFermer={() => setEdition(null)} />}
     </Page>
   )
 }
@@ -183,7 +183,7 @@ function Section({ groupe, total, onAjouter, grille, children }: { groupe: Group
 
 const EMOJI_GROUPE: Record<GroupeBudget, string> = { entree: '💶', fixe: '📄', investissement: '📈', variable: '🏷️' }
 
-function LigneFixe({ s, cat, derniere, onClick }: { s: SuiviLigne; cat?: Categorie; derniere: boolean; onClick: () => void }) {
+function LigneFixe({ s, cat, derniere, mois, onClick }: { s: SuiviLigne; cat?: Categorie; derniere: boolean; mois?: string; onClick: () => void }) {
   const avenir = !s.passe && s.ligne.jour && s.ligne.jour >= new Date().getDate()
   const suivie = !!(s.ligne.motCle || s.ligne.categorieId)
   return (
@@ -194,7 +194,7 @@ function LigneFixe({ s, cat, derniere, onClick }: { s: SuiviLigne; cat?: Categor
       <span className="flex-1 min-w-0 flex flex-col">
         <span className="text-[15px] truncate">{s.ligne.nom}</span>
         <span className="text-xs text-doux truncate">
-          {[jourTexte(s.ligne.jour), suivie ? (s.passe ? 'passé ✓' : avenir ? 'à venir' : 'pas encore vu') : null].filter(Boolean).join(' · ') || 'Montant prévu'}
+          {[jourTexte(s.ligne.jour), suivie ? (s.passe ? 'passé ✓' : avenir ? 'à venir' : 'pas encore vu') : null, mois && s.ligne.exceptions?.[mois] ? 'modifié ce mois-ci' : null].filter(Boolean).join(' · ') || 'Montant prévu'}
         </span>
       </span>
       <span className={`font-titre font-semibold text-[15px] ${s.passe ? 'text-menthe' : ''}`}>
@@ -233,15 +233,23 @@ export function Enveloppe({ s, cat, onClick }: { s: SuiviLigne; cat?: Categorie;
   )
 }
 
+const PORTEES: { cle: Portee; nom: string }[] = [
+  { cle: 'mois', nom: 'Ce mois-ci' },
+  { cle: 'suite', nom: 'Ce mois et les suivants' },
+  { cle: 'tous', nom: 'Tous les mois' },
+]
+
 export function PanneauLigne({
   groupe,
   ligne,
   lignes,
   ops,
   categories,
+  mois,
   onFermer,
 }: {
   groupe: GroupeBudget
+  mois: string
   ligne?: LigneBudget
   lignes: LigneBudget[]
   ops: Parameters<typeof suggestions>[1]
@@ -254,7 +262,9 @@ export function PanneauLigne({
   const [motCle, setMotCle] = useState(ligne?.motCle ?? '')
   const [categorieId, setCategorieId] = useState(ligne?.categorieId ?? '')
   const [confirmer, setConfirmer] = useState(false)
+  const [portee, setPortee] = useState<Portee>('suite')
   const variable = groupe === 'variable'
+  const libelleMoisCourt = new Date(`${mois}-01T12:00:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
 
   const propositions = useMemo(() => (!ligne && !variable ? suggestions(groupe as 'entree' | 'fixe' | 'investissement', ops, categories, lignes) : []), [ligne, variable, groupe, ops, categories, lignes])
   const libres = useMemo(() => {
@@ -262,9 +272,9 @@ export function PanneauLigne({
       const type = groupe === 'entree' ? 'revenu' : groupe === 'fixe' ? 'fixe' : 'transfert'
       return categories.filter((c) => c.type === type).sort((a, b) => a.ordre - b.ordre)
     }
-    const prises = new Set(lignes.filter((l) => l.groupe === 'variable' && l.id !== ligne?.id).map((l) => l.categorieId))
+    const prises = new Set(lignesDuMois(lignes, mois).filter((l) => l.groupe === 'variable' && l.id !== ligne?.id).map((l) => l.categorieId))
     return categories.filter((c) => c.type === 'depense' && !prises.has(c.id)).sort((a, b) => a.ordre - b.ordre)
-  }, [categories, lignes, ligne, variable, groupe])
+  }, [categories, lignes, ligne, variable, groupe, mois])
   const moyenne = variable && categorieId ? moyenneCategorie(categorieId, ops) : null
   const valide = lireMontant(montant) > 0 && (variable ? !!categorieId : nom.trim() !== '')
 
@@ -272,17 +282,28 @@ export function PanneauLigne({
     e.preventDefault()
     if (!valide) return
     const cat = categories.find((c) => c.id === categorieId)
-    await db.budget.put({
-      id: ligne?.id ?? nouvelId(),
+    const valeurs = {
       groupe,
       nom: variable ? (cat?.nom ?? nom) : nom.trim(),
       montant: lireMontant(montant),
       jour: jour ? Math.min(31, Math.max(1, Number(jour))) : undefined,
       motCle: motCle.trim() || undefined,
       categorieId: categorieId || undefined,
-      ordre: ligne?.ordre ?? lignes.length,
-      updatedAt: Date.now(),
-    })
+    }
+    if (ligne) {
+      // La ligne affichée peut porter le montant propre à ce mois : on repart de la ligne enregistrée
+      const origine = await db.budget.get(ligne.id)
+      if (origine) await modifierLigne(origine, valeurs, mois, portee)
+    } else {
+      await db.budget.put({
+        ...valeurs,
+        id: nouvelId(),
+        ordre: lignes.length,
+        debut: portee === 'tous' ? undefined : mois,
+        fin: portee === 'mois' ? mois : undefined,
+        updatedAt: Date.now(),
+      })
+    }
     onFermer()
   }
 
@@ -368,28 +389,51 @@ export function PanneauLigne({
           </Champ>
         )}
 
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] text-doux">{ligne ? 'Appliquer le changement à' : 'Ajouter pour'}</span>
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-fond" role="group" aria-label="Mois concernés">
+            {PORTEES.map((p) => (
+              <button key={p.cle} type="button" aria-pressed={portee === p.cle} onClick={() => setPortee(p.cle)} className={`min-h-11 px-1.5 py-1 rounded-xl text-[12px] font-semibold leading-tight ${portee === p.cle ? 'bg-carte text-texte' : 'text-doux'}`}>
+                {p.nom}
+              </button>
+            ))}
+          </div>
+          <span className="text-xs text-doux">
+            {portee === 'mois'
+              ? `Seulement ${libelleMoisCourt}. Les autres mois ne changent pas.`
+              : portee === 'suite'
+                ? `À partir de ${libelleMoisCourt}. Les mois précédents gardent l’ancienne valeur.`
+                : 'Tous les mois, passés et à venir.'}
+          </span>
+        </div>
         <Bouton type="submit" disabled={!valide}>
           Enregistrer
         </Bouton>
         {ligne &&
           (confirmer ? (
-            <div className="grid grid-cols-2 gap-2">
-              <Bouton variante="secondaire" onClick={() => setConfirmer(false)}>
-                Annuler
-              </Bouton>
-              <Bouton
-                variante="danger"
-                onClick={async () => {
-                  await db.budget.put({ ...ligne, deleted: true, updatedAt: Date.now() })
-                  onFermer()
-                }}
-              >
-                Supprimer
-              </Bouton>
+            <div className="flex flex-col gap-2 p-3 rounded-2xl bg-rouge/10">
+              <p className="m-0 text-[13px] text-rouge">
+                {portee === 'mois' ? `Retirer cette ligne pour ${libelleMoisCourt} seulement ?` : portee === 'suite' ? `Retirer cette ligne à partir de ${libelleMoisCourt} ?` : 'Supprimer cette ligne pour tous les mois ?'}
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <Bouton variante="secondaire" onClick={() => setConfirmer(false)}>
+                  Annuler
+                </Bouton>
+                <Bouton
+                  variante="danger"
+                  onClick={async () => {
+                    const origine = await db.budget.get(ligne.id)
+                    if (origine) await retirerLigne(origine, mois, portee)
+                    onFermer()
+                  }}
+                >
+                  Retirer
+                </Bouton>
+              </div>
             </div>
           ) : (
             <Bouton variante="danger" onClick={() => setConfirmer(true)}>
-              Supprimer
+              Retirer
             </Bouton>
           ))}
       </form>
