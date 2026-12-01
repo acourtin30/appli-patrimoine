@@ -1,17 +1,9 @@
 import { Cell, Pie, PieChart } from 'recharts'
-import type { Compte } from '../db'
 import { Montant, useMasque } from './Montant'
 
-/** Teintes de menthe pour les livrets ; d'autres familles (investissements, crypto…) auront leur couleur. */
-const TEINTES = ['#5EEAD4', '#2DD4BF', '#99F6E4', '#14B8A6', '#CCFBF1', '#0D9488']
-
-/** Camembert de répartition du patrimoine, avec la légende à côté. */
-export function Repartition({ comptes }: { comptes: Compte[] }) {
+/** Camembert de répartition du patrimoine (livrets en vert, enveloppes d'investissement à leur couleur), avec la légende. */
+export function Repartition({ parts }: { parts: { nom: string; valeur: number; couleur: string }[] }) {
   const { masque } = useMasque()
-  const parts = comptes
-    .filter((c) => c.solde > 0)
-    .sort((a, b) => b.solde - a.solde)
-    .map((c, i) => ({ nom: c.nom, valeur: c.solde, couleur: TEINTES[i % TEINTES.length] }))
   const total = parts.reduce((a, p) => a + p.valeur, 0)
   if (!total) return null
 
@@ -45,11 +37,6 @@ export function Repartition({ comptes }: { comptes: Compte[] }) {
               </span>
             </li>
           ))}
-          <li className="flex items-center gap-2 text-[13px] text-doux">
-            <span className="w-2.5 h-2.5 rounded-full shrink-0 border border-ligne" />
-            <span className="flex-1">Investissements</span>
-            <span>bientôt</span>
-          </li>
         </ul>
       </div>
     </section>

@@ -1,11 +1,11 @@
 import { NavLink } from 'react-router-dom'
-import { useAjoutRapide } from './AjoutRapide'
-import { IcAccueil, IcBudget, IcEpargne, IcInvestir, IcObjectifs, IcPlus, IcReglages, IcCalendrier } from './Icones'
+import { IcAccueil, IcBudget, IcEpargne, IcInvestir, IcObjectifs, IcReglages, IcCalendrier } from './Icones'
 
 const GAUCHE = [
   { vers: '/', libelle: 'Accueil', Icone: IcAccueil },
   { vers: '/epargne', libelle: 'Épargne', Icone: IcEpargne },
 ]
+const MILIEU = [{ vers: '/investissements', libelle: 'Investir', Icone: IcInvestir }]
 const DROITE = [
   { vers: '/depenses', libelle: 'Dépenses', Icone: IcBudget },
   { vers: '/budget', libelle: 'Budget', Icone: IcCalendrier },
@@ -25,16 +25,15 @@ const Lien = ({ vers, libelle, Icone }: (typeof GAUCHE)[number]) => (
 
 /** Barre flottante en bas sur téléphone, avec le bouton d'ajout au centre. */
 export function NavMobile() {
-  const { ouvrir } = useAjoutRapide()
   return (
     <nav aria-label="Navigation principale" className="min-[900px]:hidden fixed inset-x-0 bottom-0 z-30 flex justify-center pb-safe pointer-events-none">
       <div className="pointer-events-auto flex items-center gap-1 p-1.5 rounded-full bg-carte/95 backdrop-blur border border-ligne shadow-lg shadow-black/40">
         {GAUCHE.map((l) => (
           <Lien key={l.vers} {...l} />
         ))}
-        <button type="button" onClick={ouvrir} aria-label="Ajouter une dépense" className="w-[64px] h-12 rounded-full bg-menthe text-fond flex items-center justify-center active:scale-95 transition-transform">
-          <IcPlus taille={26} strokeWidth={2.6} />
-        </button>
+        {MILIEU.map((l) => (
+          <Lien key={l.vers} {...l} />
+        ))}
         {DROITE.map((l) => (
           <Lien key={l.vers} {...l} />
         ))}
@@ -45,20 +44,16 @@ export function NavMobile() {
 
 /** Menu latéral sur ordinateur. */
 export function NavOrdi() {
-  const { ouvrir } = useAjoutRapide()
   const liens = [
     ...GAUCHE,
-    ...DROITE,
     { vers: '/investissements', libelle: 'Investissements', Icone: IcInvestir },
+    ...DROITE,
     { vers: '/objectifs', libelle: 'Objectifs', Icone: IcObjectifs },
     { vers: '/reglages', libelle: 'Réglages', Icone: IcReglages },
   ]
   return (
     <nav aria-label="Navigation principale" className="hidden min-[900px]:flex flex-col gap-1 w-56 shrink-0 sticky top-0 h-screen p-5 border-r border-ligne">
       <div className="font-titre font-bold text-xl mb-4 px-3">Patrimoine</div>
-      <button type="button" onClick={ouvrir} className="h-11 mb-3 rounded-xl bg-menthe text-fond font-semibold text-sm flex items-center justify-center gap-2">
-        <IcPlus taille={18} /> Ajouter une dépense
-      </button>
       {liens.map(({ vers, libelle, Icone }) => (
         <NavLink
           key={vers}

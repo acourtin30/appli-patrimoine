@@ -1,0 +1,227 @@
+import { arrondi, db, enregistrerInstantane, nouvelId, type Actif, type Enveloppe, type Transaction, type TypeEnveloppe } from './db'
+import type { OperationInvestLue } from './imports/types'
+import { normaliser } from './categories'
+
+export const TYPES_ENVELOPPE: Record<TypeEnveloppe, { nom: string; couleur: string; fond: string; emoji: string }> = {
+  PEA: { nom: 'PEA', couleur: '#38BDF8', fond: '#0F2236', emoji: '🇫🇷' },
+  CTO: { nom: 'Compte-titres', couleur: '#818CF8', fond: '#191C3A', emoji: '🌍' },
+  AV: { nom: 'Assurance-vie', couleur: '#A78BFA', fond: '#1F1A36', emoji: '🛡️' },
+  PER: { nom: 'PER', couleur: '#F472B6', fond: '#2A1525', emoji: '🏖️' },
+  Crypto: { nom: 'Crypto', couleur: '#FBBF24', fond: '#2A2214', emoji: '🪙' },
+  Autre: { nom: 'Autre', couleur: '#94A3B8', fond: '#1A2133', emoji: '💼' },
+}
+
+/** Plafond de versements d'un PEA classique. */
+export const PLAFOND_PEA = 150000
+
+export interface Position {
+  actif: Actif
+  quantite: number
+  /** Coût de revient restant (frais compris) */
+  cout: number
+  /** Prix de revient unitaire */
+  pru: number
+  cours: number
+  /** Le cours vient d'une saisie (sinon : dernier ordre) */
+  coursSaisi: boolean
+  coursDate?: string
+  valeur: number
+  plusValue: number
+  /** Part dans la valeur des positions de l'enveloppe */
+  poids: number
+}
+
+export interface Bilan {
+  depots: number
+  retraits: number
+  achats: number
+  ventes: number
+  dividendes: number
+  frais: number
+  liquidites: number
+  /** Argent mis de sa poche (net) */
+  investi: number
+  valeurPositions: number
+  valeur: number
+  plusValue: number
+  performance: number
+  positions: Position[]
+  nbOrdres: number
+}
+
+/** Calcule tout ce qu'il faut savoir d'une enveloppe, éventuellement à une date passée. */
+export function bilanEnveloppe(e: Enveloppe, tousActifs: Actif[], toutes: Transaction[], date?: string): Bilan {
+  const tx = toutes.filter((t) => t.enveloppeId === e.id && !t.deleted && (!date || t.date <= date)).sort((a, b) => a.date.localeCompare(b.date) || a.updatedAt - b.updatedAt)
+  const actifs = tousActifs.filter((a) => a.enveloppeId === e.id && !a.deleted)
+  const b = { depots: 0, retraits: 0, achats: 0, ventes: 0, dividendes: 0, frais: 0 }
+  const parActif = new Map<string, { q: number; cout: number; dernierCours?: number }>()
+  for (const t of tx) {
+    b.frais += t.frais ?? 0
+    if (t.type === 'depot') b.depots += t.montant
+    else if (t.type === 'retrait') b.retraits += t.montant
+    else if (t.type === 'dividende') b.dividendes += t.montant
+    else if (t.type === 'frais') b.frais += t.montant
+    else if (t.actifId && t.quantite) {
+      const p = parActif.get(t.actifId) ?? { q: 0, cout: 0 }
+      if (t.type === 'achat') {
+        b.achats += t.montant
+        p.cout += t.montant
+        p.q += t.quantite
+      } else {
+        b.ventes += t.montant
+        const part = p.q > 0 ? Math.min(1, t.quantite / p.q) : 0
+        p.cout -= p.cout * part
+        p.q = Math.max(0, p.q - t.quantite)
+      }
+      p.dernierCours = t.cours ?? (t.quantite ? t.montant / t.quantite : undefined)
+      parActif.set(t.actifId, p)
+    }
+  }
+  const positions: Position[] = []
+  for (const a of actifs) {
+    const p = parActif.get(a.id)
+    if (!p || p.q < 1e-9) continue
+    const saisi = a.cours != null && (!date || !a.coursDate || a.coursDate <= date)
+    const cours = saisi ? a.cours! : (p.dernierCours ?? 0)
+    const valeur = p.q * cours
+    positions.push({ actif: a, quantite: p.q, cout: p.cout, pru: p.cout / p.q, cours, coursSaisi: saisi, coursDate: saisi ? a.coursDate : undefined, valeur, plusValue: valeur - p.cout, poids: 0 })
+  }
+  const valeurPositions = positions.reduce((s, p) => s + p.valeur, 0)
+  positions.forEach((p) => (p.poids = valeurPositions ? p.valeur / valeurPositions : 0))
+  positions.sort((x, y) => y.valeur - x.valeur)
+  const fraisSeuls = tx.filter((t) => t.type === 'frais').reduce((s, t) => s + t.montant, 0)
+  // Espèces externes : l'argent part du compte courant à l'achat et y revient à la vente ou au dividende.
+  const liquidites = e.especesExternes ? 0 : b.depots - b.retraits - b.achats + b.ventes + b.dividendes - fraisSeuls
+  const investi = e.especesExternes ? b.achats - b.ventes - b.dividendes + fraisSeuls : b.depots - b.retraits
+  const valeur = valeurPositions + liquidites
+  const plusValue = valeur - investi
+  return {
+    ...Object.fromEntries(Object.entries(b).map(([k, v]) => [k, arrondi(v)])),
+    liquidites: arrondi(liquidites),
+    investi: arrondi(investi),
+    valeurPositions: arrondi(valeurPositions),
+    valeur: arrondi(valeur),
+    plusValue: arrondi(plusValue),
+    performance: investi > 0 ? plusValue / investi : 0,
+    positions,
+    nbOrdres: tx.filter((t) => t.type === 'achat' || t.type === 'vente').length,
+  } as Bilan
+}
+
+export const valeurEnveloppe = (e: Enveloppe, actifs: Actif[], tx: Transaction[], date?: string) => bilanEnveloppe(e, actifs, tx, date).valeur
+
+/** Date à partir de laquelle les gains du PEA sont exonérés d'impôt sur le revenu (5 ans après l'ouverture). */
+export function dateFiscalePea(ouverture: string) {
+  const d = new Date(`${ouverture}T12:00:00`)
+  d.setFullYear(d.getFullYear() + 5)
+  return d.toISOString().slice(0, 10)
+}
+
+export function tempsRestant(date: string): string {
+  const fin = new Date(`${date}T12:00:00`).getTime()
+  const jours = Math.ceil((fin - Date.now()) / 86400000)
+  if (jours <= 0) return 'atteint'
+  const ans = Math.floor(jours / 365)
+  const mois = Math.floor((jours % 365) / 30.44)
+  return [ans ? `${ans} an${ans > 1 ? 's' : ''}` : '', mois ? `${mois} mois` : ''].filter(Boolean).join(' et ') || `${jours} jours`
+}
+
+// ————— Écritures —————
+
+export async function enregistrerTransaction(t: Omit<Transaction, 'updatedAt'>) {
+  await db.transactions.put({ ...t, montant: arrondi(t.montant), updatedAt: Date.now() })
+  await enregistrerInstantane()
+}
+
+export async function supprimerTransaction(id: string) {
+  const t = await db.transactions.get(id)
+  if (!t) return
+  await db.transactions.put({ ...t, deleted: true, updatedAt: Date.now() })
+  await enregistrerInstantane()
+}
+
+/** Trouve un actif de l'enveloppe par ISIN puis par nom, ou le crée. */
+export async function actifPour(enveloppeId: string, nom: string, isin?: string): Promise<Actif> {
+  const actifs = await db.actifs.where('enveloppeId').equals(enveloppeId).filter((a) => !a.deleted).toArray()
+  const trouve = (isin && actifs.find((a) => a.isin === isin)) || actifs.find((a) => normaliser(a.nom) === normaliser(nom))
+  if (trouve) {
+    if (isin && !trouve.isin) await db.actifs.put({ ...trouve, isin, updatedAt: Date.now() })
+    return trouve
+  }
+  const a: Actif = { id: nouvelId(), enveloppeId, nom: nom.trim() || isin || 'Actif', isin, updatedAt: Date.now() }
+  await db.actifs.put(a)
+  return a
+}
+
+export async function mettreAJourCours(actifId: string, cours: number, date: string) {
+  const a = await db.actifs.get(actifId)
+  if (!a) return
+  await db.actifs.put({ ...a, cours, coursDate: date, updatedAt: Date.now() })
+  await enregistrerInstantane()
+}
+
+// ————— Import des relevés —————
+
+async function enveloppePour(type: 'PEA' | 'CTO', banque: string): Promise<Enveloppe> {
+  const toutes = (await db.enveloppes.toArray()).filter((e) => !e.deleted)
+  const e = toutes.find((x) => x.type === type && normaliser(x.banque ?? '') === normaliser(banque)) ?? toutes.find((x) => x.type === type)
+  if (e) return e
+  const nouvelle: Enveloppe = {
+    id: nouvelId(),
+    nom: type === 'PEA' ? 'PEA' : 'CTO',
+    type,
+    banque,
+    especesExternes: type === 'CTO' && /trade republic/i.test(banque),
+    ordre: toutes.length,
+    updatedAt: Date.now(),
+  }
+  await db.enveloppes.put(nouvelle)
+  return nouvelle
+}
+
+/** Clés anti-doublon des opérations d'investissement d'un relevé. */
+export function clesInvest(groupe: { enveloppe: string; banque: string; ops: OperationInvestLue[] }) {
+  const vus = new Map<string, number>()
+  return groupe.ops.map((o) => {
+    const base = `inv|${groupe.banque}|${groupe.enveloppe}|${o.date}|${o.type}|${o.montant.toFixed(2)}|${o.isin ?? ''}`
+    const n = (vus.get(base) ?? 0) + 1
+    vus.set(base, n)
+    return `${base}#${n}`
+  })
+}
+
+export async function compterNouvellesInvest(groupes: NonNullable<import('./imports/types').ReleveLu['investissements']>) {
+  const existantes = new Set((await db.transactions.toArray()).map((t) => t.cle).filter(Boolean))
+  return groupes.reduce((n, g) => n + clesInvest(g).filter((k) => !existantes.has(k)).length, 0)
+}
+
+export async function appliquerInvest(groupes: NonNullable<import('./imports/types').ReleveLu['investissements']>): Promise<number> {
+  const existantes = new Set((await db.transactions.toArray()).map((t) => t.cle).filter(Boolean))
+  let n = 0
+  for (const g of groupes) {
+    const env = await enveloppePour(g.enveloppe, g.banque)
+    const cles = clesInvest(g)
+    for (let i = 0; i < g.ops.length; i++) {
+      const o = g.ops[i]
+      if (existantes.has(cles[i])) continue
+      let actifId: string | undefined
+      if (o.isin || o.nom) actifId = (await actifPour(env.id, o.nom ?? o.isin!, o.isin)).id
+      await db.transactions.put({
+        id: nouvelId(),
+        enveloppeId: env.id,
+        date: o.date,
+        type: o.type,
+        actifId: o.type === 'depot' || o.type === 'retrait' ? undefined : actifId,
+        quantite: o.quantite,
+        cours: o.quantite ? arrondi((o.montant / o.quantite) * 10000) / 10000 : undefined,
+        montant: o.montant,
+        libelle: o.libelle,
+        cle: cles[i],
+        updatedAt: Date.now(),
+      })
+      n++
+    }
+  }
+  if (n) await enregistrerInstantane()
+  return n
+}

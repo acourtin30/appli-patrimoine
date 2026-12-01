@@ -8,9 +8,11 @@ import Depenses from './pages/Depenses'
 import Categories from './pages/Categories'
 import Livret from './pages/Livret'
 import Budget from './pages/Budget'
+import Investissements from './pages/Investissements'
+import EnveloppeInvest from './pages/EnveloppeInvest'
 import { FournisseurAjoutRapide } from './components/AjoutRapide'
 import Reglages from './pages/Reglages'
-import { IcInvestir, IcObjectifs } from './components/Icones'
+import { IcObjectifs } from './components/Icones'
 
 export default function App() {
   return (
@@ -25,18 +27,8 @@ export default function App() {
                 <Route path="/" element={<Accueil />} />
                 <Route path="/epargne" element={<Epargne />} />
                 <Route path="/epargne/:id" element={<Livret />} />
-                <Route
-                  path="/investissements"
-                  element={
-                    <Bientot
-                      titre="Investissements"
-                      couleur="#38BDF8"
-                      Icone={IcInvestir}
-                      etape="soirée 4"
-                      texte="Un onglet par enveloppe (PEA, CTO, assurance-vie, crypto…) avec tes lignes, leur valeur et ta plus-value."
-                    />
-                  }
-                />
+                <Route path="/investissements" element={<Investissements />} />
+                <Route path="/investissements/:id" element={<EnveloppeInvest />} />
                 <Route path="/depenses" element={<Depenses />} />
                 <Route path="/budget" element={<Budget />} />
                 <Route path="/categories" element={<Categories />} />

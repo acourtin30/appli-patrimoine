@@ -33,7 +33,9 @@ export function suivre(lignes: LigneBudget[], ops: Operation[], categories: Cate
   const utilisees = new Set<string>()
 
   const suiviFixe = (l: LigneBudget, signe: 1 | -1): SuiviLigne => {
-    const ops = duMois.filter((o) => Math.sign(o.montant) === signe && correspond(o, l.motCle))
+    // Reconnaissance par mot-clé, sinon par catégorie si aucune autre ligne ne l'utilise
+    const seule = l.categorieId && actives.filter((x) => x.categorieId === l.categorieId && x.groupe === l.groupe).length === 1
+    const ops = duMois.filter((o) => Math.sign(o.montant) === signe && !utilisees.has(o.id) && (l.motCle ? correspond(o, l.motCle) : seule && o.categorieId === l.categorieId))
     ops.forEach((o) => utilisees.add(o.id))
     const reel = arrondi(ops.reduce((a, o) => a + Math.abs(o.montant), 0))
     return { ligne: l, reel, passe: reel >= l.montant * 0.9 && reel > 0 }
@@ -71,6 +73,7 @@ export interface Suggestion {
   montant: number
   jour: number
   motCle: string
+  categorieId?: string
 }
 
 /** Propose des lignes fixes à partir des relevés des 3 derniers mois (prélèvements, revenus réguliers, versements). */
@@ -85,7 +88,7 @@ export function suggestions(groupe: 'entree' | 'fixe' | 'investissement', ops: O
     if (Math.abs(o.montant) < 5) return false
     if (groupe === 'entree') return o.montant > 0 && ['cat-salaire', 'cat-aides'].includes(o.categorieId)
     if (groupe === 'investissement') return o.montant < 0 && o.categorieId === 'cat-investissements'
-    return o.montant < 0 && c?.type === 'depense' && (/PRELEVEMENT|PRLV/i.test(o.brut) || ['cat-logement', 'cat-abonnements'].includes(o.categorieId))
+    return o.montant < 0 && (c?.type === 'fixe' || (c?.type === 'depense' && /PRELEVEMENT|PRLV/i.test(o.brut)))
   })
   const parCle = new Map<string, Operation[]>()
   for (const o of retenues) {
@@ -98,7 +101,7 @@ export function suggestions(groupe: 'entree' | 'fixe' | 'investissement', ops: O
     .filter(([k]) => !deja.some((d) => normaliser(k).includes(d) || d.includes(normaliser(k))))
     .map(([motCle, liste]) => {
       const derniere = liste.sort((a, b) => b.date.localeCompare(a.date))[0]
-      return { nom: nomCourt(derniere.libelle), montant: Math.abs(derniere.montant), jour: Number(derniere.date.slice(8, 10)), motCle }
+      return { nom: nomCourt(derniere.libelle), montant: Math.abs(derniere.montant), jour: Number(derniere.date.slice(8, 10)), motCle, categorieId: derniere.categorieId }
     })
     .sort((a, b) => b.montant - a.montant)
     .slice(0, 8)

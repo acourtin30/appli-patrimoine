@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState, type ComponentType, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { aujourdhui, db } from '../db'
+import { bilanEnveloppe, TYPES_ENVELOPPE } from '../invest'
 import { dateCourte, pourcent } from '../format'
 import { Courbe } from '../components/Courbe'
 import { Repartition } from '../components/Repartition'
@@ -52,11 +53,27 @@ export default function Accueil() {
   const prenom = useLiveQuery(() => db.reglages.get('prenom'), [])
   const derniereSauvegarde = useLiveQuery(() => db.reglages.get('derniereSauvegarde'), [])
 
+  const invest = useLiveQuery(async () => {
+    const enveloppes = (await db.enveloppes.toArray()).filter((e) => !e.deleted)
+    const actifs = await db.actifs.toArray()
+    const tx = await db.transactions.toArray()
+    return enveloppes.sort((a, b) => a.ordre - b.ordre).map((e) => ({ e, b: bilanEnveloppe(e, actifs, tx) }))
+  }, [])
+
   const totaux = useMemo(() => {
     const c = comptes ?? []
     const livrets = c.reduce((a, x) => a + x.solde, 0)
-    return { livrets, net: livrets }
-  }, [comptes])
+    const investissements = (invest ?? []).reduce((a, x) => a + x.b.valeur, 0)
+    const investi = (invest ?? []).reduce((a, x) => a + x.b.investi, 0)
+    return { livrets, investissements, investi, net: livrets + investissements }
+  }, [comptes, invest])
+
+  const parts = useMemo(() => {
+    const vert = ['#5EEAD4', '#2DD4BF', '#99F6E4', '#14B8A6']
+    const p = (comptes ?? []).filter((c) => c.solde > 0).sort((a, b) => b.solde - a.solde).map((c, i) => ({ nom: c.nom, valeur: c.solde, couleur: vert[i % vert.length] }))
+    for (const { e, b } of invest ?? []) if (b.valeur > 0) p.push({ nom: e.nom, valeur: b.valeur, couleur: TYPES_ENVELOPPE[e.type].couleur })
+    return p
+  }, [comptes, invest])
 
   // Variation sur 30 jours : on compare au dernier instantané d'il y a au moins 30 jours (sinon le plus ancien).
   const variation = useMemo(() => {
@@ -78,7 +95,7 @@ export default function Accueil() {
 
   const nom = (prenom?.valeur as string | undefined)?.trim()
   const dateSauvegarde = derniereSauvegarde?.valeur as number | undefined
-  const rappelSauvegarde = comptes.length > 0 && (!dateSauvegarde || Date.now() - dateSauvegarde > SEPT_JOURS)
+  const rappelSauvegarde = (comptes.length > 0 || (invest?.length ?? 0) > 0) && (!dateSauvegarde || Date.now() - dateSauvegarde > SEPT_JOURS)
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -153,7 +170,7 @@ export default function Accueil() {
         )}
       </section>
 
-      {comptes.length > 0 && <Repartition comptes={comptes} />}
+      {parts.length > 0 && <Repartition parts={parts} />}
 
       <div className="grid grid-cols-2 min-[900px]:grid-cols-4 gap-3">
         <Tuile vers="/epargne" fond="#10262B" couleur="#5EEAD4" doux="#A7C9C4" Icone={IcEpargne} libelle="Épargne">
@@ -162,7 +179,20 @@ export default function Accueil() {
           </span>
         </Tuile>
         <Tuile vers="/investissements" fond="#0F2236" couleur="#38BDF8" doux="#A5BFD6" Icone={IcInvestir} libelle="Investissements">
-          <span className="text-[13px] text-[#A5BFD6]">Bientôt</span>
+          {invest?.length ? (
+            <span className="flex flex-col">
+              <span className="font-titre font-bold text-[22px]">
+                <Montant valeur={totaux.investissements} />
+              </span>
+              {totaux.investi > 0 && (
+                <span className={`text-xs font-semibold ${totaux.investissements >= totaux.investi ? 'text-menthe' : 'text-rouge'}`}>
+                  <Montant valeur={totaux.investissements - totaux.investi} signe />
+                </span>
+              )}
+            </span>
+          ) : (
+            <span className="text-[13px] text-[#A5BFD6]">Ajoute ton PEA</span>
+          )}
         </Tuile>
         <Tuile vers="/depenses" fond="#2A2214" couleur="#FBBF24" doux="#D6C59E" Icone={IcBudget} libelle="Dépenses du mois">
           {depensesMois?.existe ? (

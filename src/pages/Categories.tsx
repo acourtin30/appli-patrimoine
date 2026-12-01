@@ -6,7 +6,8 @@ import { Bouton, BoutonRond, Carte, Champ, classeSaisie, Page, Panneau } from '.
 import { IcChevron, IcFermer, IcPlus } from '../components/Icones'
 
 const TYPES: { type: TypeCategorie; titre: string; aide: string }[] = [
-  { type: 'depense', titre: 'Dépenses', aide: '' },
+  { type: 'depense', titre: 'Dépenses du quotidien', aide: 'Elles apparaissent dans Dépenses, à ranger dans des enveloppes.' },
+  { type: 'fixe', titre: 'Charges fixes', aide: 'Loyer, abonnements, assurances : suivies dans Budget, pas dans Dépenses.' },
   { type: 'revenu', titre: 'Entrées d’argent', aide: '' },
   { type: 'transfert', titre: 'Mis à part', aide: 'Virements entre tes comptes, épargne, investissements : ils ne comptent ni en dépense ni en entrée.' },
 ]
@@ -125,10 +126,10 @@ function PanneauCategorie({ cat, nb, onFermer }: { cat: Categorie | null; nb: nu
         <Champ libelle="Nom">
           <input className={classeSaisie} value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Restaurants, Vacances…" required autoFocus={!cat} />
         </Champ>
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-fond" role="group" aria-label="Type">
-          {(['depense', 'revenu', 'transfert'] as const).map((t) => (
+        <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-fond" role="group" aria-label="Type">
+          {(['depense', 'fixe', 'revenu', 'transfert'] as const).map((t) => (
             <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)} className={`h-11 rounded-xl text-[13px] font-semibold ${type === t ? 'bg-carte text-texte' : 'text-doux'}`}>
-              {{ depense: 'Dépense', revenu: 'Entrée', transfert: 'Mis à part' }[t]}
+              {{ depense: 'Quotidien', fixe: 'Fixe', revenu: 'Entrée', transfert: 'À part' }[t]}
             </button>
           ))}
         </div>

@@ -24,7 +24,7 @@ export function PanneauImport({ ouvert, onFermer }: { ouvert: boolean; onFermer:
     setEtape({ nom: 'lecture' })
     try {
       const releve = await lireFichier(f)
-      if (!releve.operations.length && !releve.soldesLivrets.length) throw new Error('Aucune opération trouvée dans ce fichier.')
+      if (!releve.operations.length && !releve.soldesLivrets.length && !releve.investissements?.length) throw new Error('Aucune opération trouvée dans ce fichier.')
       setEtape({ nom: 'apercu', apercu: await apercuImport(releve), fichier: f.name })
     } catch (e) {
       setErreur((e as Error).message)
@@ -41,6 +41,7 @@ export function PanneauImport({ ouvert, onFermer }: { ouvert: boolean; onFermer:
       const morceaux = [`${r.ajoutees} opération${r.ajoutees > 1 ? 's' : ''} ajoutée${r.ajoutees > 1 ? 's' : ''}`]
       if (r.rapprochees) morceaux.push(`${r.rapprochees} retrouvée${r.rapprochees > 1 ? 's' : ''} aussi dans Dime (comptée${r.rapprochees > 1 ? 's' : ''} une seule fois)`)
       if (a.livrets.length) morceaux.push('livrets mis à jour')
+      if (r.investissements) morceaux.push(`${r.investissements} opération${r.investissements > 1 ? 's' : ''} d’investissement (PEA / CTO)`)
       setEtape({ nom: 'fini', texte: morceaux.join(', ') + '.' })
     } catch (e) {
       setErreur((e as Error).message)
@@ -62,7 +63,7 @@ export function PanneauImport({ ouvert, onFermer }: { ouvert: boolean; onFermer:
       {etape.nom === 'choix' && (
         <div className="flex flex-col gap-4">
           <p className="m-0 text-[14px] text-doux leading-relaxed">
-            Dépose ton relevé <strong className="text-texte font-semibold">PDF Banque Postale</strong> ou <strong className="text-texte font-semibold">Trade Republic</strong>, ou ton <strong className="text-texte font-semibold">export CSV Dime</strong>. Les opérations déjà importées sont ignorées : tu peux réimporter sans risque de doublon.
+            Dépose ton relevé <strong className="text-texte font-semibold">PDF Banque Postale</strong> ou <strong className="text-texte font-semibold">Trade Republic</strong>, ou ton <strong className="text-texte font-semibold">export CSV Dime</strong>. Tout est rangé au bon endroit : dépenses, livrets, PEA et CTO. Les opérations déjà importées sont ignorées : tu peux réimporter sans risque de doublon.
           </p>
           <Bouton onClick={() => champ.current?.click()}>
             <IcImporter taille={18} /> Choisir un fichier
@@ -85,6 +86,12 @@ export function PanneauImport({ ouvert, onFermer }: { ouvert: boolean; onFermer:
             <Chiffre libelle="Sorties" valeur={euros(etape.apercu.depenses)} couleur="text-texte" />
             <Chiffre libelle="Entrées" valeur={euros(etape.apercu.revenus)} couleur="text-texte" />
           </div>
+          {etape.apercu.investissements > 0 && (
+            <div className="flex justify-between items-center bg-fond rounded-2xl p-3 text-sm">
+              <span>Investissements (ordres, versements)</span>
+              <span className="font-titre font-semibold text-ciel">{etape.apercu.investissements}</span>
+            </div>
+          )}
           {derniersSoldes(etape.apercu).length > 0 && (
             <div className="flex flex-col gap-1.5 bg-fond rounded-2xl p-3">
               <span className="text-xs text-doux">Livrets mis à jour</span>
@@ -101,7 +108,7 @@ export function PanneauImport({ ouvert, onFermer }: { ouvert: boolean; onFermer:
               ))}
             </div>
           )}
-          <Bouton disabled={etape.apercu.nouvelles === 0 && etape.apercu.mouvementsLivrets === 0 && derniersSoldes(etape.apercu).length === 0} onClick={() => importer(etape.apercu)}>
+          <Bouton disabled={etape.apercu.nouvelles === 0 && etape.apercu.mouvementsLivrets === 0 && etape.apercu.investissements === 0 && derniersSoldes(etape.apercu).length === 0} onClick={() => importer(etape.apercu)}>
             Importer
           </Bouton>
           <Bouton variante="secondaire" onClick={() => setEtape({ nom: 'choix' })}>

@@ -39,7 +39,8 @@ export interface Mouvement extends Base {
   cle?: string
 }
 
-export type TypeCategorie = 'depense' | 'revenu' | 'transfert'
+/** depense = quotidien (enveloppes) ; fixe = charges fixes (loyer, abonnements…) ; transfert = mis à part */
+export type TypeCategorie = 'depense' | 'fixe' | 'revenu' | 'transfert'
 
 export interface Categorie extends Base {
   nom: string
@@ -85,6 +86,48 @@ export interface LigneBudget extends Base {
   ordre: number
 }
 
+export type TypeEnveloppe = 'PEA' | 'CTO' | 'AV' | 'PER' | 'Crypto' | 'Autre'
+
+/** Enveloppe d'investissement : PEA, compte-titres, assurance-vie… */
+export interface Enveloppe extends Base {
+  nom: string
+  type: TypeEnveloppe
+  banque?: string
+  /** Date d'ouverture (AAAA-MM-JJ) : compte pour l'antériorité fiscale du PEA */
+  ouverture?: string
+  /** Les espèces restent sur le compte courant (ex. CTO Trade Republic) : pas de liquidités propres */
+  especesExternes?: boolean
+  ordre: number
+}
+
+export interface Actif extends Base {
+  enveloppeId: string
+  nom: string
+  isin?: string
+  /** Dernier cours connu, saisi à la main */
+  cours?: number
+  coursDate?: string
+  /** Part visée dans l'enveloppe, en % (stratégie) */
+  cible?: number
+}
+
+export type TypeTransaction = 'depot' | 'retrait' | 'achat' | 'vente' | 'dividende' | 'frais'
+
+export interface Transaction extends Base {
+  enveloppeId: string
+  date: string
+  type: TypeTransaction
+  actifId?: string
+  quantite?: number
+  /** Prix unitaire */
+  cours?: number
+  frais?: number
+  /** Montant en euros : achat = payé frais compris ; vente = reçu net de frais ; autres = montant */
+  montant: number
+  libelle?: string
+  cle?: string
+}
+
 /** Photo du patrimoine à une date, pour tracer l'évolution. Une par jour. */
 export interface Instantane extends Base {
   date: string
@@ -104,6 +147,9 @@ class BasePatrimoine extends Dexie {
   operations!: Table<Operation, string>
   instantanes!: Table<Instantane, string>
   budget!: Table<LigneBudget, string>
+  enveloppes!: Table<Enveloppe, string>
+  actifs!: Table<Actif, string>
+  transactions!: Table<Transaction, string>
   reglages!: Table<Reglage, string>
 
   constructor() {
@@ -148,13 +194,25 @@ class BasePatrimoine extends Dexie {
       budget: 'id, groupe',
       reglages: 'cle',
     })
+    this.version(4).stores({
+      comptes: 'id, type, updatedAt',
+      mouvements: 'id, compteId, date, cle',
+      categories: 'id',
+      operations: 'id, date, categorieId, source, cle, fusionneDans',
+      instantanes: 'id, date',
+      budget: 'id, groupe',
+      enveloppes: 'id',
+      actifs: 'id, enveloppeId, isin',
+      transactions: 'id, enveloppeId, actifId, date, cle',
+      reglages: 'cle',
+    })
   }
 }
 
 export const db = new BasePatrimoine()
 
 /** Tables incluses dans les sauvegardes et la fusion. */
-export const TABLES_SYNCHRO = ['comptes', 'mouvements', 'categories', 'operations', 'instantanes', 'budget'] as const
+export const TABLES_SYNCHRO = ['comptes', 'mouvements', 'categories', 'operations', 'instantanes', 'budget', 'enveloppes', 'actifs', 'transactions'] as const
 export type TableSynchro = (typeof TABLES_SYNCHRO)[number]
 
 export const nouvelId = () =>
@@ -229,10 +287,11 @@ export async function supprimerCompte(id: string) {
 
 // ————— Patrimoine —————
 
-export const CLASSES = { livret: 'Épargne' } as const
+export const CLASSES = { livret: 'Épargne', invest: 'Investissements' } as const
 
-/** Patrimoine à une date : chaque livret est rejoué jusqu'à cette date. */
+/** Patrimoine à une date : chaque livret est rejoué jusqu'à cette date, chaque enveloppe valorisée à cette date. */
 export async function enregistrerInstantane(date = aujourdhui()) {
+  const { valeurEnveloppe } = await import('./invest')
   const livrets = (await db.comptes.toArray()).filter((c) => !c.deleted && c.type === 'livret')
   const mouvements = await db.mouvements.toArray()
   let epargne = 0
@@ -240,8 +299,13 @@ export async function enregistrerInstantane(date = aujourdhui()) {
     const pts = rejouer(mouvements.filter((m) => m.compteId === l.id && m.date <= date))
     epargne += pts.length ? pts[pts.length - 1].solde : 0
   }
-  const parClasse = { [CLASSES.livret]: arrondi(epargne) }
-  const total = arrondi(epargne)
+  const enveloppes = (await db.enveloppes.toArray()).filter((e) => !e.deleted)
+  const actifs = await db.actifs.toArray()
+  const transactions = await db.transactions.toArray()
+  let invest = 0
+  for (const e of enveloppes) invest += valeurEnveloppe(e, actifs, transactions, date)
+  const parClasse = { [CLASSES.livret]: arrondi(epargne), [CLASSES.invest]: arrondi(invest) }
+  const total = arrondi(epargne + invest)
   await db.instantanes.put({ id: `instantane-${date}`, date, total, parClasse, updatedAt: Date.now() })
 }
 

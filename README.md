@@ -16,7 +16,7 @@ Usage perso, non commercial.
 - [x] Soirée 1 : base, navigation, Vue globale, Épargne, sauvegardes
 - [x] Soirée 2 : imports Banque Postale (PDF), Trade Republic (PDF) et Dime (CSV), page Dépenses avec catégories et classement automatique, livrets avec versements/retraits et courbe
 - [x] Soirée 3 : saisie rapide (bouton +), Budget prévisionnel (entrées, charges fixes, épargne, enveloppes), camembert sur l’accueil
-- [ ] Soirée 4 : Investissements, Crédits et dettes
+- [x] Soirée 4 : Investissements (PEA, CTO… positions, PRU, plus-value, stratégie, import PDF Trade Republic), Dépenses par enveloppes, charges fixes dans Budget
 - [ ] Soirée 5 : Objectifs et projections, Bilans
 
 ## Développement

@@ -9,7 +9,7 @@ import { GrilleCategories } from '../components/GrilleCategories'
 import { Bouton, Carte, Champ, classeSaisie, Jauge, Page, Panneau } from '../components/ui'
 import { IcChevron, IcPlus, IcRetour } from '../components/Icones'
 
-const GROUPES: Record<GroupeBudget, { titre: string; aide: string; couleur: string; vide: string }> = {
+export const GROUPES: Record<GroupeBudget, { titre: string; aide: string; couleur: string; vide: string }> = {
   entree: { titre: 'Entrées fixes', aide: 'Salaire, aides, ce qui arrive chaque mois', couleur: '#5EEAD4', vide: 'Ajoute ton salaire, la CAF…' },
   fixe: { titre: 'Charges fixes', aide: 'Loyer, abonnements, assurances', couleur: '#818CF8', vide: 'Ajoute ton loyer, ton forfait…' },
   investissement: { titre: 'Épargne & investissements', aide: 'Ce que tu mets de côté chaque mois', couleur: '#38BDF8', vide: 'Ajoute ton versement PEA, livret…' },
@@ -122,7 +122,7 @@ export default function Budget() {
       {(['entree', 'fixe', 'investissement'] as const).map((g) => (
         <Section key={g} groupe={g} total={suivi.totaux[g === 'entree' ? 'entrees' : g === 'fixe' ? 'fixes' : 'investissements']} onAjouter={() => setEdition({ groupe: g })}>
           {(g === 'entree' ? suivi.entrees : g === 'fixe' ? suivi.fixes : suivi.investissements).map((s, i, l) => (
-            <LigneFixe key={s.ligne.id} s={s} derniere={i === l.length - 1} onClick={() => setEdition({ groupe: g, ligne: s.ligne })} />
+            <LigneFixe key={s.ligne.id} s={s} cat={parId.get(s.ligne.categorieId ?? '')} derniere={i === l.length - 1} onClick={() => setEdition({ groupe: g, ligne: s.ligne })} />
           ))}
         </Section>
       ))}
@@ -181,14 +181,20 @@ function Section({ groupe, total, onAjouter, grille, children }: { groupe: Group
   )
 }
 
-function LigneFixe({ s, derniere, onClick }: { s: SuiviLigne; derniere: boolean; onClick: () => void }) {
+const EMOJI_GROUPE: Record<GroupeBudget, string> = { entree: '💶', fixe: '📄', investissement: '📈', variable: '🏷️' }
+
+function LigneFixe({ s, cat, derniere, onClick }: { s: SuiviLigne; cat?: Categorie; derniere: boolean; onClick: () => void }) {
   const avenir = !s.passe && s.ligne.jour && s.ligne.jour >= new Date().getDate()
+  const suivie = !!(s.ligne.motCle || s.ligne.categorieId)
   return (
     <button type="button" onClick={onClick} className={`w-full flex items-center gap-3 py-3 text-left ${derniere ? '' : 'border-b border-ligne'}`}>
+      <span className="w-10 h-10 rounded-[14px] shrink-0 flex items-center justify-center text-[19px]" style={{ background: `${cat?.couleur ?? GROUPES[s.ligne.groupe].couleur}26` }} aria-hidden="true">
+        {cat?.emoji ?? EMOJI_GROUPE[s.ligne.groupe]}
+      </span>
       <span className="flex-1 min-w-0 flex flex-col">
         <span className="text-[15px] truncate">{s.ligne.nom}</span>
         <span className="text-xs text-doux truncate">
-          {[jourTexte(s.ligne.jour), s.ligne.motCle ? (s.passe ? 'passé ✓' : avenir ? 'à venir' : 'pas encore vu') : null].filter(Boolean).join(' · ') || 'Montant prévu'}
+          {[jourTexte(s.ligne.jour), suivie ? (s.passe ? 'passé ✓' : avenir ? 'à venir' : 'pas encore vu') : null].filter(Boolean).join(' · ') || 'Montant prévu'}
         </span>
       </span>
       <span className={`font-titre font-semibold text-[15px] ${s.passe ? 'text-menthe' : ''}`}>
@@ -198,7 +204,7 @@ function LigneFixe({ s, derniere, onClick }: { s: SuiviLigne; derniere: boolean;
   )
 }
 
-function Enveloppe({ s, cat, onClick }: { s: SuiviLigne; cat?: Categorie; onClick: () => void }) {
+export function Enveloppe({ s, cat, onClick }: { s: SuiviLigne; cat?: Categorie; onClick: () => void }) {
   const reste = s.ligne.montant - s.reel
   const couleur = cat?.couleur ?? '#FBBF24'
   return (
@@ -227,7 +233,7 @@ function Enveloppe({ s, cat, onClick }: { s: SuiviLigne; cat?: Categorie; onClic
   )
 }
 
-function PanneauLigne({
+export function PanneauLigne({
   groupe,
   ligne,
   lignes,
@@ -252,9 +258,13 @@ function PanneauLigne({
 
   const propositions = useMemo(() => (!ligne && !variable ? suggestions(groupe as 'entree' | 'fixe' | 'investissement', ops, categories, lignes) : []), [ligne, variable, groupe, ops, categories, lignes])
   const libres = useMemo(() => {
+    if (!variable) {
+      const type = groupe === 'entree' ? 'revenu' : groupe === 'fixe' ? 'fixe' : 'transfert'
+      return categories.filter((c) => c.type === type).sort((a, b) => a.ordre - b.ordre)
+    }
     const prises = new Set(lignes.filter((l) => l.groupe === 'variable' && l.id !== ligne?.id).map((l) => l.categorieId))
     return categories.filter((c) => c.type === 'depense' && !prises.has(c.id)).sort((a, b) => a.ordre - b.ordre)
-  }, [categories, lignes, ligne])
+  }, [categories, lignes, ligne, variable, groupe])
   const moyenne = variable && categorieId ? moyenneCategorie(categorieId, ops) : null
   const valide = lireMontant(montant) > 0 && (variable ? !!categorieId : nom.trim() !== '')
 
@@ -269,7 +279,7 @@ function PanneauLigne({
       montant: lireMontant(montant),
       jour: jour ? Math.min(31, Math.max(1, Number(jour))) : undefined,
       motCle: motCle.trim() || undefined,
-      categorieId: variable ? categorieId : undefined,
+      categorieId: categorieId || undefined,
       ordre: ligne?.ordre ?? lignes.length,
       updatedAt: Date.now(),
     })
@@ -292,6 +302,7 @@ function PanneauLigne({
                     setMontant(String(p.montant).replace('.', ','))
                     setJour(String(p.jour))
                     setMotCle(p.motCle)
+                    if (p.categorieId && libres.some((c) => c.id === p.categorieId)) setCategorieId(p.categorieId)
                   }}
                   className="min-h-9 py-1.5 px-3 rounded-full bg-fond border border-ligne text-[13px] text-left"
                 >
@@ -309,9 +320,30 @@ function PanneauLigne({
             <GrilleCategories categories={libres} choisie={categorieId} onChoisir={(c) => setCategorieId(c.id)} />
           </div>
         ) : (
-          <Champ libelle="Nom">
-            <input className={classeSaisie} value={nom} onChange={(e) => setNom(e.target.value)} placeholder={groupe === 'entree' ? 'Salaire' : groupe === 'fixe' ? 'Loyer' : 'Versement PEA'} required />
-          </Champ>
+          <>
+            <Champ libelle="Nom">
+              <input className={classeSaisie} value={nom} onChange={(e) => setNom(e.target.value)} placeholder={groupe === 'entree' ? 'Salaire' : groupe === 'fixe' ? 'Loyer' : 'Versement PEA'} required />
+            </Champ>
+            {libres.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <span className="text-[13px] text-doux">Catégorie</span>
+                <div className="flex flex-wrap gap-2">
+                  {libres.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      aria-pressed={categorieId === c.id}
+                      onClick={() => setCategorieId(categorieId === c.id ? '' : c.id)}
+                      className="h-10 px-3 rounded-full text-[13px] font-medium border"
+                      style={categorieId === c.id ? { background: c.couleur, color: '#0B1120', borderColor: c.couleur } : { borderColor: '#1E293B', color: '#CBD5E1' }}
+                    >
+                      {c.emoji} {c.nom}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
         )}
 
         <div className="grid grid-cols-[1fr_120px] gap-3">

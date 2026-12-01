@@ -1,6 +1,7 @@
 import { categorieDepuisDime, categoriser, CAT_VIREMENTS_INTERNES, initialiserCategories, normaliser, reclasserTout } from '../categories'
 import { arrondi, db, enregistrerInstantane, nouvelId, recalculerSolde, type Categorie, type Compte, type Mouvement, type Operation } from '../db'
 import type { ReleveLu } from './types'
+import { appliquerInvest, compterNouvellesInvest } from '../invest'
 
 export const NOMS_SOURCES: Record<string, string> = {
   'banque-postale': 'Banque Postale',
@@ -19,6 +20,8 @@ export interface ApercuImport {
   revenus: number
   livrets: { livret: string; solde: number; date: string; nouveau: boolean }[]
   mouvementsLivrets: number
+  /** Nouvelles opérations d'investissement (ordres, versements PEA, dividendes) */
+  investissements: number
   du?: string
   au?: string
 }
@@ -66,12 +69,13 @@ export async function apercuImport(releve: ReleveLu): Promise<ApercuImport> {
     revenus: arrondi(nouvellesOps.filter((o) => o.montant > 0).reduce((a, o) => a + o.montant, 0)),
     livrets: releve.soldesLivrets.map((s) => ({ ...s, nouveau: !trouverLivret(comptes, s.livret) })),
     mouvementsLivrets: km.filter((c) => !mvtsExistants.has(c)).length,
+    investissements: releve.investissements?.length ? await compterNouvellesInvest(releve.investissements) : 0,
     du: dates[0],
     au: dates[dates.length - 1],
   }
 }
 
-export async function appliquerImport(releve: ReleveLu): Promise<{ ajoutees: number; rapprochees: number }> {
+export async function appliquerImport(releve: ReleveLu): Promise<{ ajoutees: number; rapprochees: number; investissements: number }> {
   await initialiserCategories()
   const categories = await db.categories.toArray()
 
@@ -172,7 +176,8 @@ export async function appliquerImport(releve: ReleveLu): Promise<{ ajoutees: num
   // Les nouveaux mots-clés (nom du titulaire) peuvent reclasser des opérations déjà importées.
   await reclasserTout()
   const rapprochees = await rapprocherDime()
-  return { ajoutees: nouvelles.length, rapprochees }
+  const investissements = releve.investissements?.length ? await appliquerInvest(releve.investissements) : 0
+  return { ajoutees: nouvelles.length, rapprochees, investissements }
 }
 
 const ecartJours = (a: string, b: string) => Math.abs(new Date(a).getTime() - new Date(b).getTime()) / 86400000
@@ -184,10 +189,11 @@ const ecartJours = (a: string, b: string) => Math.abs(new Date(a).getTime() - ne
 export async function rapprocherDime(): Promise<number> {
   const toutes = await db.operations.filter((o) => !o.deleted).toArray()
   // Un virement entre ses comptes n'est jamais une dépense Dime, même si le montant est identique.
-  const misAPart = new Set((await db.categories.toArray()).filter((c) => c.type === 'transfert').map((c) => c.id))
+  // …ni une charge fixe prélevée (loyer, forfait…) : Dime ne contient que les dépenses du quotidien.
+  const misAPart = new Set((await db.categories.toArray()).filter((c) => c.type === 'transfert' || c.type === 'fixe').map((c) => c.id))
   // Les saisies rapides de l'appli fonctionnent comme Dime : elles se fondent dans l'opération bancaire correspondante.
   const dime = toutes.filter((o) => (o.source === 'dime' || o.source === 'manuel') && !o.fusionneDans)
-  const banque = toutes.filter((o) => o.source !== 'dime' && o.source !== 'manuel' && !misAPart.has(o.categorieId))
+  const banque = toutes.filter((o) => o.source !== 'dime' && o.source !== 'manuel' && !misAPart.has(o.categorieId) && !/PRELEVEMENT|PRLV/i.test(o.brut))
   const dejaLiees = new Set(toutes.filter((o) => o.fusionneDans).map((o) => o.fusionneDans!))
   const libres = banque.filter((b) => !dejaLiees.has(b.id))
   const maj: Operation[] = []

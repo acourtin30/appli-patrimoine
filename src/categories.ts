@@ -16,8 +16,10 @@ const DEFAUTS: Defaut[] = [
   ['cat-utilitaire', 'Utilitaire', 'depense', '#94A3B8', ['NORAUTO', 'FEU VERT', 'LEROY MERLIN', 'CASTORAMA', 'BRICO', 'CONTROLE TECHNIQUE'], '💡'],
   ['cat-soins', 'Soins', 'depense', '#F87171', ['PHARMACIE', 'DOCTOLIB', 'MEDECIN', 'DENTISTE', 'OPTIC', 'COIFF'], '🏥'],
   ['cat-sport', 'Sport', 'depense', '#38BDF8', ['BASIC FIT', 'BASIC-FIT', 'FITNESS', 'ESCALADE', 'DECATHLON', 'INTERSPORT', 'GO SPORT'], '🏃'],
-  ['cat-logement', 'Logement', 'depense', '#818CF8', ['ROUCAYROL', 'LOYER', 'EDF', 'ENGIE', 'VEOLIA', 'TOTALENERGIES ELEC'], '🏠'],
-  ['cat-abonnements', 'Abonnements & assurances', 'depense', '#2DD4BF', ['BOUYGUES', 'FREE MOBILE', 'FREE TELECOM', 'ORANGE', 'SFR', 'SOSH', 'NETFLIX', 'SPOTIFY', 'DEEZER', 'APPLE.COM', 'DISNEY', 'MATMUT', 'MAIF', 'MACIF', 'AXA', 'ALLIANZ', 'GMF'], '📱'],
+  ['cat-logement', 'Logement', 'fixe', '#818CF8', ['ROUCAYROL', 'LOYER', 'EDF', 'ENGIE', 'VEOLIA', 'TOTALENERGIES ELEC'], '🏠'],
+  ['cat-abonnements', 'Abonnements', 'fixe', '#2DD4BF', ['BOUYGUES', 'FREE MOBILE', 'FREE TELECOM', 'ORANGE', 'SFR', 'SOSH', 'NETFLIX', 'SPOTIFY', 'DEEZER', 'APPLE.COM', 'DISNEY', 'CANAL'], '📱'],
+  ['cat-assurances', 'Assurances', 'fixe', '#A78BFA', ['MATMUT', 'MAIF', 'MACIF', 'AXA', 'ALLIANZ', 'GMF', 'MUTUELLE', 'MGEN', 'ASSURANCE'], '🛡️'],
+  ['cat-credits', 'Crédits & prêts', 'fixe', '#F87171', ['ECHEANCE PRET', 'REMBOURSEMENT PRET', 'CREDIT AUTO'], '🏦'],
   [CAT_NON_CLASSE, 'Non classé', 'depense', '#64748B', [], '❔'],
   ['cat-salaire', 'Salaire', 'revenu', '#5EEAD4', ['SALAIRE', 'PAYCHECK'], '💼'],
   ['cat-aides', 'Aides (CAF, APL…)', 'revenu', '#22D3EE', ['CAF DE', 'ACTION LOGEMENT', 'CPAM', 'FRANCE TRAVAIL', 'PRIME ACTIVITE'], '🏛️'],
@@ -59,6 +61,22 @@ export async function initialiserCategories() {
     return c && !c.emoji ? [{ ...c, emoji }] : []
   })
   if (sansEmoji.length) await db.categories.bulkPut(sansEmoji)
+  await migrerChargesFixes(existantes)
+}
+
+/** Version 4 : les charges fixes (logement, abonnements, assurances) sortent des dépenses du quotidien. */
+async function migrerChargesFixes(existantes: Map<string, Categorie>) {
+  if (await db.reglages.get('migration-charges-fixes')) return
+  const assurances = ['MATMUT', 'MAIF', 'MACIF', 'AXA', 'ALLIANZ', 'GMF']
+  const maj: Categorie[] = []
+  const log = existantes.get('cat-logement')
+  if (log && log.type === 'depense') maj.push({ ...log, type: 'fixe', updatedAt: Date.now() })
+  const abo = existantes.get('cat-abonnements')
+  if (abo && abo.type === 'depense')
+    maj.push({ ...abo, type: 'fixe', nom: abo.nom === 'Abonnements & assurances' ? 'Abonnements' : abo.nom, motsCles: abo.motsCles.filter((m) => !assurances.includes(normaliser(m))), updatedAt: Date.now() })
+  if (maj.length) await db.categories.bulkPut(maj)
+  await db.reglages.put({ cle: 'migration-charges-fixes', valeur: Date.now() })
+  if (existantes.size) await reclasserTout()
 }
 
 /**

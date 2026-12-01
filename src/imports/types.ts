@@ -37,6 +37,17 @@ export interface SoldeLivretLu {
   solde: number
 }
 
+export interface OperationInvestLue {
+  date: string
+  type: 'depot' | 'retrait' | 'achat' | 'vente' | 'dividende'
+  isin?: string
+  nom?: string
+  quantite?: number
+  /** Montant en euros (positif) */
+  montant: number
+  libelle?: string
+}
+
 export interface ReleveLu {
   source: Exclude<SourceImport, 'manuel'>
   /** Mots qui identifient le titulaire (nom, prénoms) : sert à repérer les virements entre ses propres comptes */
@@ -45,6 +56,8 @@ export interface ReleveLu {
   operations: OperationLue[]
   soldesLivrets: SoldeLivretLu[]
   mouvementsLivrets: MouvementLivretLu[]
+  /** Opérations d'investissement, par enveloppe (PEA, CTO…) */
+  investissements?: { enveloppe: 'PEA' | 'CTO'; banque: string; ops: OperationInvestLue[] }[]
 }
 
 export const MOIS_FR: Record<string, number> = {
