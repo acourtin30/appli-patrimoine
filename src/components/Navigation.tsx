@@ -5,7 +5,7 @@ const LIENS = [
   { vers: '/', libelle: 'Accueil', Icone: IcAccueil },
   { vers: '/epargne', libelle: 'Épargne', Icone: IcEpargne },
   { vers: '/investissements', libelle: 'Investir', Icone: IcInvestir },
-  { vers: '/budget', libelle: 'Budget', Icone: IcBudget },
+  { vers: '/budget', libelle: 'Dépenses', Icone: IcBudget },
   { vers: '/objectifs', libelle: 'Objectifs', Icone: IcObjectifs },
 ]
 

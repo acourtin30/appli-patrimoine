@@ -8,8 +8,10 @@ import '@fontsource/space-grotesk/700.css'
 import './index.css'
 import App from './App.tsx'
 import { demanderStockagePersistant } from './db.ts'
+import { initialiserCategories } from './categories.ts'
 
 demanderStockagePersistant()
+initialiserCategories()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

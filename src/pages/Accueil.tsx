@@ -2,13 +2,13 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState, type ComponentType, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Area, AreaChart, ResponsiveContainer, Tooltip, YAxis } from 'recharts'
-import { db } from '../db'
+import { aujourdhui, db } from '../db'
 import { dateCourte, euros, pourcent } from '../format'
 import { Montant, useMasque } from '../components/Montant'
 import { BoutonRond } from '../components/ui'
 import {
   IcAlerte,
-  IcBanque,
+  IcImporter,
   IcBudget,
   IcCalendrier,
   IcChevron,
@@ -33,17 +33,21 @@ export default function Accueil() {
   const { masque, basculer } = useMasque()
   const [periode, setPeriode] = useState<(typeof PERIODES)[number]['cle']>('1A')
 
-  const comptes = useLiveQuery(() => db.comptes.filter((c) => !c.deleted).toArray(), [])
+  const comptes = useLiveQuery(() => db.comptes.filter((c) => !c.deleted && c.type === 'livret').toArray(), [])
+  const depensesMois = useLiveQuery(async () => {
+    const mois = aujourdhui().slice(0, 7)
+    const transferts = new Set((await db.categories.filter((c) => c.type !== 'depense').toArray()).map((c) => c.id))
+    const ops = await db.operations.filter((o) => !o.deleted && !o.fusionneDans && o.date.startsWith(mois) && !transferts.has(o.categorieId)).toArray()
+    return { total: ops.reduce((a, o) => a - o.montant, 0), nb: ops.length, existe: (await db.operations.count()) > 0 }
+  }, [])
   const instantanes = useLiveQuery(() => db.instantanes.orderBy('date').filter((i) => !i.deleted).toArray(), [])
   const prenom = useLiveQuery(() => db.reglages.get('prenom'), [])
   const derniereSauvegarde = useLiveQuery(() => db.reglages.get('derniereSauvegarde'), [])
 
   const totaux = useMemo(() => {
     const c = comptes ?? []
-    const somme = (t: string) => c.filter((x) => x.type === t).reduce((a, x) => a + x.solde, 0)
-    const livrets = somme('livret')
-    const courants = somme('courant')
-    return { livrets, courants, net: livrets + courants, nbCourants: c.filter((x) => x.type === 'courant').length }
+    const livrets = c.reduce((a, x) => a + x.solde, 0)
+    return { livrets, net: livrets }
   }, [comptes])
 
   // Variation sur 30 jours : on compare au dernier instantané d'il y a au moins 30 jours (sinon le plus ancien).
@@ -113,7 +117,7 @@ export default function Accueil() {
             </>
           ) : (
             <span className="text-[13px] text-doux">
-              {comptes.length ? 'La courbe se remplira au fil de tes mises à jour.' : 'Ajoute tes comptes pour commencer.'}
+              {comptes.length ? 'La courbe se remplira au fil de tes mises à jour.' : 'Ajoute tes livrets ou importe un relevé pour commencer.'}
             </span>
           )}
         </div>
@@ -169,22 +173,22 @@ export default function Accueil() {
         <Tuile vers="/investissements" fond="#0F2236" couleur="#38BDF8" doux="#A5BFD6" Icone={IcInvestir} libelle="Investissements">
           <span className="text-[13px] text-[#A5BFD6]">Bientôt</span>
         </Tuile>
-        <Tuile vers="/budget" fond="#2A2214" couleur="#FBBF24" doux="#D6C59E" Icone={IcBudget} libelle="Budget">
-          <span className="text-[13px] text-[#D6C59E]">Bientôt</span>
+        <Tuile vers="/budget" fond="#2A2214" couleur="#FBBF24" doux="#D6C59E" Icone={IcBudget} libelle="Dépenses du mois">
+          {depensesMois?.existe ? (
+            <span className="font-titre font-bold text-[22px]">
+              <Montant valeur={depensesMois.total} />
+            </span>
+          ) : (
+            <span className="text-[13px] text-[#D6C59E]">Importe un relevé</span>
+          )}
         </Tuile>
         <Tuile vers="/objectifs" fond="#1F1A36" couleur="#A78BFA" doux="#C4B8E8" Icone={IcObjectifs} libelle="Objectifs">
           <span className="text-[13px] text-[#C4B8E8]">Bientôt</span>
         </Tuile>
       </div>
 
-      <Ligne vers="/epargne" Icone={IcBanque} titre="Comptes courants">
-        {totaux.nbCourants ? (
-          <>
-            <Montant valeur={totaux.courants} /> · {totaux.nbCourants} compte{totaux.nbCourants > 1 ? 's' : ''}
-          </>
-        ) : (
-          'Ajoute tes comptes Banque Postale et Trade Republic'
-        )}
+      <Ligne vers="/budget?importer=1" Icone={IcImporter} titre="Importer un relevé">
+        PDF Banque Postale, Trade Republic ou export Dime
       </Ligne>
       <Ligne vers="/budget" Icone={IcCalendrier} titre="Charges fixes">
         Bientôt

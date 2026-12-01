@@ -4,8 +4,11 @@ import { NavMobile, NavOrdi } from './components/Navigation'
 import Accueil from './pages/Accueil'
 import Bientot from './pages/Bientot'
 import Epargne from './pages/Epargne'
+import Depenses from './pages/Depenses'
+import Categories from './pages/Categories'
+import Livret from './pages/Livret'
 import Reglages from './pages/Reglages'
-import { IcBudget, IcInvestir, IcObjectifs } from './components/Icones'
+import { IcInvestir, IcObjectifs } from './components/Icones'
 
 export default function App() {
   return (
@@ -18,6 +21,7 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<Accueil />} />
                 <Route path="/epargne" element={<Epargne />} />
+                <Route path="/epargne/:id" element={<Livret />} />
                 <Route
                   path="/investissements"
                   element={
@@ -30,18 +34,8 @@ export default function App() {
                     />
                   }
                 />
-                <Route
-                  path="/budget"
-                  element={
-                    <Bientot
-                      titre="Budget"
-                      couleur="#FBBF24"
-                      Icone={IcBudget}
-                      etape="soirées 2 et 3"
-                      texte="Import de tes relevés Banque Postale et Trade Republic et de tes exports Dime, dépenses par catégorie, budget du mois et charges fixes."
-                    />
-                  }
-                />
+                <Route path="/budget" element={<Depenses />} />
+                <Route path="/budget/categories" element={<Categories />} />
                 <Route
                   path="/objectifs"
                   element={

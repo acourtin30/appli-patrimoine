@@ -13,9 +13,9 @@ Usage perso, non commercial.
 
 ## Avancement
 
-- [x] Soirée 1 : base, navigation, Vue globale, Épargne (livrets et comptes courants), sauvegardes
-- [ ] Soirée 2 : imports Banque Postale (PDF), Trade Republic (PDF) et Dime (CSV), page Entrées et sorties
-- [ ] Soirée 3 : Budget, Charges fixes et abonnements
+- [x] Soirée 1 : base, navigation, Vue globale, Épargne, sauvegardes
+- [x] Soirée 2 : imports Banque Postale (PDF), Trade Republic (PDF) et Dime (CSV), page Dépenses avec catégories et classement automatique, livrets avec versements/retraits et courbe
+- [ ] Soirée 3 : Budget par catégorie, Charges fixes et abonnements
 - [ ] Soirée 4 : Investissements, Crédits et dettes
 - [ ] Soirée 5 : Objectifs et projections, Bilans
 

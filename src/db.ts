@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import type { SourceImport } from './imports/types'
 
 /** Champs communs à tout ce qui se sauvegarde et se fusionne entre appareils. */
 export interface Base {
@@ -14,6 +15,7 @@ export interface Compte extends Base {
   type: TypeCompte
   nom: string
   etablissement?: string
+  /** Solde actuel, recalculé à partir des mouvements */
   solde: number
   /** Taux annuel en %, pour les livrets */
   taux?: number
@@ -21,9 +23,53 @@ export interface Compte extends Base {
   plafond?: number
 }
 
+export type TypeMouvement = 'versement' | 'retrait' | 'interets' | 'releve'
+
+/** Mouvement sur un livret. « releve » fixe le solde à une date (création, correction, relevé bancaire). */
+export interface Mouvement extends Base {
+  compteId: string
+  date: string // AAAA-MM-JJ
+  type: TypeMouvement
+  /** Montant signé pour versement/retrait/intérêts ; solde absolu pour un relevé */
+  montant: number
+  libelle?: string
+  /** Ordre de saisie, pour départager deux mouvements du même jour */
+  cree: number
+  /** Clé anti-doublon pour les mouvements importés */
+  cle?: string
+}
+
+export type TypeCategorie = 'depense' | 'revenu' | 'transfert'
+
+export interface Categorie extends Base {
+  nom: string
+  couleur: string
+  type: TypeCategorie
+  motsCles: string[]
+  ordre: number
+}
+
+export interface Operation extends Base {
+  date: string // AAAA-MM-JJ
+  libelle: string
+  brut: string
+  /** Négatif = dépense, positif = entrée d'argent */
+  montant: number
+  compte: string
+  source: SourceImport
+  categorieId: string
+  /** L'utilisateur a choisi la catégorie lui-même : le classement automatique n'y touche plus */
+  categorieManuelle?: boolean
+  note?: string
+  /** Clé anti-doublon (même opération importée deux fois) */
+  cle: string
+  /** Opération Dime retrouvée sur un relevé bancaire : elle est cachée, l'opération bancaire la remplace */
+  fusionneDans?: string
+}
+
 /** Photo du patrimoine à une date, pour tracer l'évolution. Une par jour. */
 export interface Instantane extends Base {
-  date: string // AAAA-MM-JJ
+  date: string
   total: number
   parClasse: Record<string, number>
 }
@@ -35,6 +81,9 @@ export interface Reglage {
 
 class BasePatrimoine extends Dexie {
   comptes!: Table<Compte, string>
+  mouvements!: Table<Mouvement, string>
+  categories!: Table<Categorie, string>
+  operations!: Table<Operation, string>
   instantanes!: Table<Instantane, string>
   reglages!: Table<Reglage, string>
 
@@ -45,13 +94,39 @@ class BasePatrimoine extends Dexie {
       instantanes: 'id, date',
       reglages: 'cle',
     })
+    this.version(2)
+      .stores({
+        comptes: 'id, type, updatedAt',
+        mouvements: 'id, compteId, date, cle',
+        categories: 'id',
+        operations: 'id, date, categorieId, source, cle, fusionneDans',
+        instantanes: 'id, date',
+        reglages: 'cle',
+      })
+      .upgrade(async (tx) => {
+        // Les livrets créés avant cette version reçoivent un premier point de courbe.
+        const comptes = await tx.table('comptes').toArray()
+        for (const c of comptes as Compte[]) {
+          if (c.type !== 'livret' || c.deleted) continue
+          await tx.table('mouvements').put({
+            id: `mvt-init-${c.id}`,
+            compteId: c.id,
+            date: jourDe(c.updatedAt),
+            type: 'releve',
+            montant: c.solde,
+            libelle: 'Solde de départ',
+            cree: c.updatedAt,
+            updatedAt: c.updatedAt,
+          } satisfies Mouvement)
+        }
+      })
   }
 }
 
 export const db = new BasePatrimoine()
 
 /** Tables incluses dans les sauvegardes et la fusion. */
-export const TABLES_SYNCHRO = ['comptes', 'instantanes'] as const
+export const TABLES_SYNCHRO = ['comptes', 'mouvements', 'categories', 'operations', 'instantanes'] as const
 export type TableSynchro = (typeof TABLES_SYNCHRO)[number]
 
 export const nouvelId = () =>
@@ -59,20 +134,61 @@ export const nouvelId = () =>
     ? crypto.randomUUID()
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 
-export const aujourdhui = () => {
-  const d = new Date()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const j = String(d.getDate()).padStart(2, '0')
-  return `${d.getFullYear()}-${m}-${j}`
+export const jourDe = (t: number | Date) => {
+  const d = new Date(t)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+export const aujourdhui = () => jourDe(new Date())
+
+export const arrondi = (n: number) => Math.round(n * 100) / 100
+
+// ————— Livrets —————
+
+/** Rejoue les mouvements dans l'ordre : un relevé fixe le solde, le reste s'ajoute. */
+export function rejouer(mouvements: Mouvement[]): { date: string; solde: number }[] {
+  const tries = mouvements.filter((m) => !m.deleted).sort((a, b) => a.date.localeCompare(b.date) || a.cree - b.cree)
+  const points: { date: string; solde: number }[] = []
+  let solde = 0
+  for (const m of tries) {
+    solde = arrondi(m.type === 'releve' ? m.montant : solde + m.montant)
+    const dernier = points[points.length - 1]
+    if (dernier?.date === m.date) dernier.solde = solde
+    else points.push({ date: m.date, solde })
+  }
+  return points
 }
 
-export const CLASSES: Record<TypeCompte, string> = {
-  courant: 'Comptes courants',
-  livret: 'Épargne',
+export async function recalculerSolde(compteId: string) {
+  const c = await db.comptes.get(compteId)
+  if (!c) return
+  const points = rejouer(await db.mouvements.where('compteId').equals(compteId).toArray())
+  const solde = points.length ? points[points.length - 1].solde : 0
+  if (solde !== c.solde) await db.comptes.put({ ...c, solde, updatedAt: Date.now() })
 }
 
-export async function enregistrerCompte(compte: Omit<Compte, 'updatedAt'>) {
-  await db.comptes.put({ ...compte, updatedAt: Date.now() })
+/** Crée ou modifie un livret. À la création, le solde saisi devient le premier point de la courbe. */
+export async function enregistrerLivret(compte: Omit<Compte, 'updatedAt' | 'solde'> & { solde?: number }, soldeInitial?: number) {
+  const existant = await db.comptes.get(compte.id)
+  await db.comptes.put({ ...compte, solde: existant?.solde ?? soldeInitial ?? 0, updatedAt: Date.now() })
+  if (!existant) {
+    await ajouterMouvement(compte.id, { type: 'releve', montant: soldeInitial ?? 0, libelle: 'Solde de départ' })
+  } else {
+    await enregistrerInstantane()
+  }
+}
+
+export async function ajouterMouvement(compteId: string, m: { type: TypeMouvement; montant: number; date?: string; libelle?: string; cle?: string }) {
+  const now = Date.now()
+  await db.mouvements.put({ id: nouvelId(), compteId, date: m.date ?? aujourdhui(), type: m.type, montant: arrondi(m.montant), libelle: m.libelle, cle: m.cle, cree: now, updatedAt: now })
+  await recalculerSolde(compteId)
+  await enregistrerInstantane()
+}
+
+export async function supprimerMouvement(id: string) {
+  const m = await db.mouvements.get(id)
+  if (!m) return
+  await db.mouvements.put({ ...m, deleted: true, updatedAt: Date.now() })
+  await recalculerSolde(m.compteId)
   await enregistrerInstantane()
 }
 
@@ -83,20 +199,25 @@ export async function supprimerCompte(id: string) {
   await enregistrerInstantane()
 }
 
-/** Recalcule le patrimoine du jour et l'enregistre (écrase celui du même jour). */
-export async function enregistrerInstantane() {
-  const comptes = (await db.comptes.toArray()).filter((c) => !c.deleted)
-  const parClasse: Record<string, number> = {}
-  for (const c of comptes) {
-    const classe = CLASSES[c.type]
-    parClasse[classe] = arrondi((parClasse[classe] ?? 0) + c.solde)
+// ————— Patrimoine —————
+
+export const CLASSES = { livret: 'Épargne' } as const
+
+/** Patrimoine à une date : chaque livret est rejoué jusqu'à cette date. */
+export async function enregistrerInstantane(date = aujourdhui()) {
+  const livrets = (await db.comptes.toArray()).filter((c) => !c.deleted && c.type === 'livret')
+  const mouvements = await db.mouvements.toArray()
+  let epargne = 0
+  for (const l of livrets) {
+    const pts = rejouer(mouvements.filter((m) => m.compteId === l.id && m.date <= date))
+    epargne += pts.length ? pts[pts.length - 1].solde : 0
   }
-  const total = arrondi(Object.values(parClasse).reduce((a, b) => a + b, 0))
-  const date = aujourdhui()
+  const parClasse = { [CLASSES.livret]: arrondi(epargne) }
+  const total = arrondi(epargne)
   await db.instantanes.put({ id: `instantane-${date}`, date, total, parClasse, updatedAt: Date.now() })
 }
 
-export const arrondi = (n: number) => Math.round(n * 100) / 100
+// ————— Réglages —————
 
 export async function lireReglage<T>(cle: string, defaut: T): Promise<T> {
   const r = await db.reglages.get(cle)
