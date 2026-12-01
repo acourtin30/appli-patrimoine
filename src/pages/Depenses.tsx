@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { CAT_NON_CLASSE, libelleLisible, motCleSuggere, reclasserTout } from '../categories'
+import { CAT_NON_CLASSE, emojiDe, libelleLisible, motCleSuggere, reclasserTout } from '../categories'
+import { useAjoutRapide } from '../components/AjoutRapide'
 import { aujourdhui, db, nouvelId, type Categorie, type Operation } from '../db'
 import { apprendreMotCle, enregistrerOperation, NOMS_SOURCES, supprimerOperation } from '../imports/importer'
 import { eurosCentimes, lireMontant } from '../format'
@@ -29,7 +30,8 @@ export default function Depenses() {
   const [params, setParams] = useSearchParams()
   const [mois, setMois] = useState(() => moisDe(aujourdhui()))
   const [filtre, setFiltre] = useState<string | null>(null)
-  const [edition, setEdition] = useState<Operation | 'nouvelle' | null>(null)
+  const [edition, setEdition] = useState<Operation | null>(null)
+  const { ouvrir: ouvrirAjout } = useAjoutRapide()
   const importOuvert = params.get('importer') === '1'
   const ouvrirImport = (o: boolean) => setParams(o ? { importer: '1' } : {}, { replace: true })
 
@@ -91,7 +93,7 @@ export default function Depenses() {
           <BoutonRond libelle="Importer un relevé" onClick={() => ouvrirImport(true)}>
             <IcImporter taille={20} />
           </BoutonRond>
-          <BoutonRond libelle="Ajouter une opération" onClick={() => setEdition('nouvelle')}>
+          <BoutonRond libelle="Ajouter une opération" onClick={ouvrirAjout}>
             <IcPlus taille={20} />
           </BoutonRond>
         </div>
@@ -101,7 +103,7 @@ export default function Depenses() {
         <Carte className="flex flex-col gap-3 p-5">
           <p className="m-0 font-titre font-bold text-lg">Commence par importer</p>
           <p className="m-0 text-[14px] text-doux leading-relaxed">
-            Ton export Dime et tes relevés PDF Banque Postale et Trade Republic remplissent cette page. Chaque dépense est classée automatiquement : tu peux ensuite la changer de catégorie, en ajouter ou en supprimer.
+            Ajoute une dépense avec le bouton + en bas, ou importe ton export Dime et tes relevés PDF Banque Postale et Trade Republic. Chaque dépense est classée automatiquement : tu peux ensuite la changer de catégorie, en ajouter ou en supprimer.
           </p>
           <Bouton onClick={() => ouvrirImport(true)}>
             <IcImporter taille={18} /> Importer un fichier
@@ -144,7 +146,7 @@ export default function Depenses() {
                 return (
                   <button key={id} type="button" aria-pressed={actif} onClick={() => setFiltre(actif ? null : id)} className={`flex flex-col gap-1.5 py-2 px-2 -mx-2 rounded-xl text-left ${actif ? 'bg-ligne' : ''}`}>
                     <span className="flex items-center gap-2.5 w-full text-[14px]">
-                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: c?.couleur ?? '#64748B' }} />
+                      <span className="w-6 text-center shrink-0" aria-hidden="true">{emojiDe(c)}</span>
                       <span className="flex-1 truncate">{c?.nom ?? 'Catégorie supprimée'}</span>
                       <span className="text-xs text-doux">{Math.round((v / (bilan.depenses || 1)) * 100)} %</span>
                       <span className="font-titre font-semibold w-24 text-right">
@@ -181,13 +183,13 @@ export default function Depenses() {
         </>
       )}
 
-      <Link to="/budget/categories" className="bg-carte rounded-3xl px-4 py-3.5 flex items-center gap-3 no-underline text-texte active:opacity-80">
+      <Link to="/categories" className="bg-carte rounded-3xl px-4 py-3.5 flex items-center gap-3 no-underline text-texte active:opacity-80">
         <span className="flex-1 text-sm font-semibold">Gérer les catégories et le classement</span>
         <IcChevron taille={18} className="text-doux" />
       </Link>
 
       <PanneauImport ouvert={importOuvert} onFermer={() => ouvrirImport(false)} />
-      {edition && <PanneauOperation op={edition === 'nouvelle' ? null : edition} categories={categories} onFermer={() => setEdition(null)} />}
+      {edition && <PanneauOperation op={edition} categories={categories} onFermer={() => setEdition(null)} />}
     </Page>
   )
 }
@@ -197,8 +199,8 @@ function LigneOperation({ op, cat, derniere, onClick }: { op: Operation; cat?: C
   const transfert = cat?.type === 'transfert'
   return (
     <button type="button" onClick={onClick} className={`w-full flex items-center gap-3 py-3 text-left ${derniere ? '' : 'border-b border-ligne'}`}>
-      <span className="w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-[13px] font-semibold" style={{ background: `${cat?.couleur ?? '#64748B'}29`, color: cat?.couleur ?? '#94A3B8' }}>
-        {(cat?.nom ?? '?').charAt(0)}
+      <span className="w-10 h-10 rounded-[14px] shrink-0 flex items-center justify-center text-[19px]" style={{ background: `${cat?.couleur ?? '#64748B'}29`, color: cat?.couleur ?? '#94A3B8' }} aria-hidden="true">
+        {emojiDe(cat)}
       </span>
       <span className="flex-1 min-w-0 flex flex-col">
         <span className="text-[14px] truncate">{libelleLisible(op.libelle)}</span>
@@ -292,6 +294,7 @@ function PanneauOperation({ op, categories, onFermer }: { op: Operation | null; 
                 className="h-9 px-3 rounded-full text-[13px] font-medium border"
                 style={categorieId === c.id ? { background: c.couleur, color: '#0B1120', borderColor: c.couleur } : { borderColor: '#1E293B', color: '#CBD5E1' }}
               >
+                {c.emoji ? `${c.emoji} ` : ''}
                 {c.nom}
               </button>
             ))}

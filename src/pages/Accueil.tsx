@@ -1,9 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState, type ComponentType, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Area, AreaChart, ResponsiveContainer, Tooltip, YAxis } from 'recharts'
 import { aujourdhui, db } from '../db'
-import { dateCourte, euros, pourcent } from '../format'
+import { dateCourte, pourcent } from '../format'
+import { Courbe } from '../components/Courbe'
+import { Repartition } from '../components/Repartition'
+import { suivre } from '../budget'
 import { Montant, useMasque } from '../components/Montant'
 import { BoutonRond } from '../components/ui'
 import {
@@ -41,6 +43,12 @@ export default function Accueil() {
     return { total: ops.reduce((a, o) => a - o.montant, 0), nb: ops.length, existe: (await db.operations.count()) > 0 }
   }, [])
   const instantanes = useLiveQuery(() => db.instantanes.orderBy('date').filter((i) => !i.deleted).toArray(), [])
+  const budget = useLiveQuery(async () => {
+    const lignes = await db.budget.filter((l) => !l.deleted).toArray()
+    if (!lignes.length) return null
+    const ops = await db.operations.filter((o) => !o.deleted && !o.fusionneDans).toArray()
+    return suivre(lignes, ops, await db.categories.toArray(), aujourdhui().slice(0, 7))
+  }, [])
   const prenom = useLiveQuery(() => db.reglages.get('prenom'), [])
   const derniereSauvegarde = useLiveQuery(() => db.reglages.get('derniereSauvegarde'), [])
 
@@ -123,27 +131,8 @@ export default function Accueil() {
         </div>
 
         {pointsCourbe.length >= 2 && !masque && (
-          <div className="h-20 -mx-1 mt-1">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={pointsCourbe} margin={{ top: 4, right: 4, bottom: 0, left: 4 }}>
-                <defs>
-                  <linearGradient id="degrade" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stopColor="#5EEAD4" stopOpacity={0.25} />
-                    <stop offset="1" stopColor="#5EEAD4" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <YAxis hide domain={['dataMin', 'dataMax']} />
-                <Tooltip
-                  cursor={{ stroke: '#1E293B' }}
-                  contentStyle={{ background: '#0B1120', border: '1px solid #1E293B', borderRadius: 12, fontSize: 13 }}
-                  labelStyle={{ color: '#94A3B8' }}
-                  itemStyle={{ color: '#F8FAFC' }}
-                  labelFormatter={(_, p) => (p?.[0] ? dateCourte(p[0].payload.date) : '')}
-                  formatter={(v) => [euros(Number(v)), 'Patrimoine']}
-                />
-                <Area type="monotone" dataKey="total" stroke="#5EEAD4" strokeWidth={2.5} fill="url(#degrade)" />
-              </AreaChart>
-            </ResponsiveContainer>
+          <div className="mt-1">
+            <Courbe points={pointsCourbe.map((p) => ({ date: p.date, valeur: p.total }))} forme="monotone" libelle="Patrimoine" />
           </div>
         )}
 
@@ -164,6 +153,8 @@ export default function Accueil() {
         )}
       </section>
 
+      {comptes.length > 0 && <Repartition comptes={comptes} />}
+
       <div className="grid grid-cols-2 min-[900px]:grid-cols-4 gap-3">
         <Tuile vers="/epargne" fond="#10262B" couleur="#5EEAD4" doux="#A7C9C4" Icone={IcEpargne} libelle="Épargne">
           <span className="font-titre font-bold text-[22px]">
@@ -173,7 +164,7 @@ export default function Accueil() {
         <Tuile vers="/investissements" fond="#0F2236" couleur="#38BDF8" doux="#A5BFD6" Icone={IcInvestir} libelle="Investissements">
           <span className="text-[13px] text-[#A5BFD6]">Bientôt</span>
         </Tuile>
-        <Tuile vers="/budget" fond="#2A2214" couleur="#FBBF24" doux="#D6C59E" Icone={IcBudget} libelle="Dépenses du mois">
+        <Tuile vers="/depenses" fond="#2A2214" couleur="#FBBF24" doux="#D6C59E" Icone={IcBudget} libelle="Dépenses du mois">
           {depensesMois?.existe ? (
             <span className="font-titre font-bold text-[22px]">
               <Montant valeur={depensesMois.total} />
@@ -187,11 +178,17 @@ export default function Accueil() {
         </Tuile>
       </div>
 
-      <Ligne vers="/budget?importer=1" Icone={IcImporter} titre="Importer un relevé">
+      <Ligne vers="/depenses?importer=1" Icone={IcImporter} titre="Importer un relevé">
         PDF Banque Postale, Trade Republic ou export Dime
       </Ligne>
-      <Ligne vers="/budget" Icone={IcCalendrier} titre="Charges fixes">
-        Bientôt
+      <Ligne vers="/budget" Icone={IcCalendrier} titre="Budget du mois">
+        {budget ? (
+          <>
+            Reste prévu <Montant valeur={budget.totaux.marge} signe /> · enveloppes <Montant valeur={budget.depenseVariables} /> / <Montant valeur={budget.totaux.variables} />
+          </>
+        ) : (
+          'Prépare ton mois : entrées, charges fixes, enveloppes'
+        )}
       </Ligne>
     </div>
   )

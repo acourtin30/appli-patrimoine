@@ -185,7 +185,8 @@ export async function rapprocherDime(): Promise<number> {
   const toutes = await db.operations.filter((o) => !o.deleted).toArray()
   // Un virement entre ses comptes n'est jamais une dépense Dime, même si le montant est identique.
   const misAPart = new Set((await db.categories.toArray()).filter((c) => c.type === 'transfert').map((c) => c.id))
-  const dime = toutes.filter((o) => o.source === 'dime' && !o.fusionneDans)
+  // Les saisies rapides de l'appli fonctionnent comme Dime : elles se fondent dans l'opération bancaire correspondante.
+  const dime = toutes.filter((o) => (o.source === 'dime' || o.source === 'manuel') && !o.fusionneDans)
   const banque = toutes.filter((o) => o.source !== 'dime' && o.source !== 'manuel' && !misAPart.has(o.categorieId))
   const dejaLiees = new Set(toutes.filter((o) => o.fusionneDans).map((o) => o.fusionneDans!))
   const libres = banque.filter((b) => !dejaLiees.has(b.id))

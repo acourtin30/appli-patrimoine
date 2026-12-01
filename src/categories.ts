@@ -5,25 +5,25 @@ export const CAT_NON_CLASSE = 'cat-non-classe'
 export const CAT_AUTRES_REVENUS = 'cat-autres-revenus'
 export const CAT_VIREMENTS_INTERNES = 'cat-virements-internes'
 
-type Defaut = [id: string, nom: string, type: TypeCategorie, couleur: string, motsCles: string[]]
+type Defaut = [id: string, nom: string, type: TypeCategorie, couleur: string, motsCles: string[], emoji: string]
 
 const DEFAUTS: Defaut[] = [
-  ['cat-courses', 'Courses', 'depense', '#34D399', ['CARREFOUR', 'LECLERC', 'INTERMARCHE', 'ITM ', 'AUCHAN', 'LIDL', 'ALDI', 'SUPER U', 'HYPER U', 'CASINO', 'MONOPRIX', 'FRANPRIX', 'NETTO', 'BIOCOOP', 'GRAND FRAIS', 'COURSES']],
-  ['cat-essence', 'Essence', 'depense', '#FBBF24', ['STATION INTER', 'STATION U', 'STATION ESSO', 'TOTALENERGIES', 'TOTAL ', 'ESSO', 'AVIA', 'AUTOROUTE', 'ASF', 'VINCI', 'SANEF', 'PEAGE', 'PARKING', 'SNCF', 'TISSEO', 'ESSENCE', 'CARBURANT']],
-  ['cat-food', 'Food', 'depense', '#F97316', ['MCDONALD', 'MC DO', 'BURGER KING', 'B.KING', 'KFC', 'UBER EATS', 'DELIVEROO', 'O SPECIAL', 'MARIE BLACHERE', 'BOULANGERIE', 'MAXICOFFEE', 'IVS FRANCE', 'SELECTA', 'RESTAURANT', 'PIZZ', 'SUSHI', 'KEBAB']],
-  ['cat-sorties', 'Sorties', 'depense', '#F472B6', ['BOWLING', 'CINEMA', 'PATHE', 'CGR', 'LE STAR', 'BAR ', 'CONCERT', 'FNAC SPECTACLE']],
-  ['cat-boutique', 'Boutique', 'depense', '#A78BFA', ['MANGO', 'ZARA', 'PUMA', 'NIKE', 'ADIDAS', 'AMAZON', 'FNAC', 'ACTION', 'H&M', 'KIABI', 'CELIO', 'JULES', 'SEPHORA']],
-  ['cat-utilitaire', 'Utilitaire', 'depense', '#94A3B8', ['NORAUTO', 'FEU VERT', 'LEROY MERLIN', 'CASTORAMA', 'BRICO', 'CONTROLE TECHNIQUE']],
-  ['cat-soins', 'Soins', 'depense', '#F87171', ['PHARMACIE', 'DOCTOLIB', 'MEDECIN', 'DENTISTE', 'OPTIC', 'COIFF']],
-  ['cat-sport', 'Sport', 'depense', '#38BDF8', ['BASIC FIT', 'BASIC-FIT', 'FITNESS', 'ESCALADE', 'DECATHLON', 'INTERSPORT', 'GO SPORT']],
-  ['cat-logement', 'Logement', 'depense', '#818CF8', ['ROUCAYROL', 'LOYER', 'EDF', 'ENGIE', 'VEOLIA', 'TOTALENERGIES ELEC']],
-  ['cat-abonnements', 'Abonnements & assurances', 'depense', '#2DD4BF', ['BOUYGUES', 'FREE MOBILE', 'FREE TELECOM', 'ORANGE', 'SFR', 'SOSH', 'NETFLIX', 'SPOTIFY', 'DEEZER', 'APPLE.COM', 'DISNEY', 'MATMUT', 'MAIF', 'MACIF', 'AXA', 'ALLIANZ', 'GMF']],
-  [CAT_NON_CLASSE, 'Non classé', 'depense', '#64748B', []],
-  ['cat-salaire', 'Salaire', 'revenu', '#5EEAD4', ['SALAIRE', 'PAYCHECK']],
-  ['cat-aides', 'Aides (CAF, APL…)', 'revenu', '#22D3EE', ['CAF DE', 'ACTION LOGEMENT', 'CPAM', 'FRANCE TRAVAIL', 'PRIME ACTIVITE']],
-  [CAT_AUTRES_REVENUS, 'Autres revenus', 'revenu', '#A3E635', ['SAVEBACK', 'INTEREST', 'CASHBACK', 'DIVIDEND', 'REMBOURSEMENT', 'PAYPAL']],
-  [CAT_VIREMENTS_INTERNES, 'Virements entre mes comptes', 'transfert', '#475569', ['VERSEMENT CARTE', 'VERSEMENT DAB']],
-  ['cat-investissements', 'Investissements & épargne', 'transfert', '#0EA5E9', ['SAVINGS PLAN', 'VERSEMENT PEA', 'BITSTACK', 'LIVRET', 'EPARGNE']],
+  ['cat-courses', 'Courses', 'depense', '#34D399', ['CARREFOUR', 'LECLERC', 'INTERMARCHE', 'ITM ', 'AUCHAN', 'LIDL', 'ALDI', 'SUPER U', 'HYPER U', 'CASINO', 'MONOPRIX', 'FRANPRIX', 'NETTO', 'BIOCOOP', 'GRAND FRAIS', 'COURSES'], '🛒'],
+  ['cat-essence', 'Essence', 'depense', '#FBBF24', ['STATION INTER', 'STATION U', 'STATION ESSO', 'TOTALENERGIES', 'TOTAL ', 'ESSO', 'AVIA', 'AUTOROUTE', 'ASF', 'VINCI', 'SANEF', 'PEAGE', 'PARKING', 'SNCF', 'TISSEO', 'ESSENCE', 'CARBURANT'], '⛽'],
+  ['cat-food', 'Food', 'depense', '#F97316', ['MCDONALD', 'MC DO', 'BURGER KING', 'B.KING', 'KFC', 'UBER EATS', 'DELIVEROO', 'O SPECIAL', 'MARIE BLACHERE', 'BOULANGERIE', 'MAXICOFFEE', 'IVS FRANCE', 'SELECTA', 'RESTAURANT', 'PIZZ', 'SUSHI', 'KEBAB'], '🍔'],
+  ['cat-sorties', 'Sorties', 'depense', '#F472B6', ['BOWLING', 'CINEMA', 'PATHE', 'CGR', 'LE STAR', 'BAR ', 'CONCERT', 'FNAC SPECTACLE'], '🎉'],
+  ['cat-boutique', 'Boutique', 'depense', '#A78BFA', ['MANGO', 'ZARA', 'PUMA', 'NIKE', 'ADIDAS', 'AMAZON', 'FNAC', 'ACTION', 'H&M', 'KIABI', 'CELIO', 'JULES', 'SEPHORA'], '👕'],
+  ['cat-utilitaire', 'Utilitaire', 'depense', '#94A3B8', ['NORAUTO', 'FEU VERT', 'LEROY MERLIN', 'CASTORAMA', 'BRICO', 'CONTROLE TECHNIQUE'], '💡'],
+  ['cat-soins', 'Soins', 'depense', '#F87171', ['PHARMACIE', 'DOCTOLIB', 'MEDECIN', 'DENTISTE', 'OPTIC', 'COIFF'], '🏥'],
+  ['cat-sport', 'Sport', 'depense', '#38BDF8', ['BASIC FIT', 'BASIC-FIT', 'FITNESS', 'ESCALADE', 'DECATHLON', 'INTERSPORT', 'GO SPORT'], '🏃'],
+  ['cat-logement', 'Logement', 'depense', '#818CF8', ['ROUCAYROL', 'LOYER', 'EDF', 'ENGIE', 'VEOLIA', 'TOTALENERGIES ELEC'], '🏠'],
+  ['cat-abonnements', 'Abonnements & assurances', 'depense', '#2DD4BF', ['BOUYGUES', 'FREE MOBILE', 'FREE TELECOM', 'ORANGE', 'SFR', 'SOSH', 'NETFLIX', 'SPOTIFY', 'DEEZER', 'APPLE.COM', 'DISNEY', 'MATMUT', 'MAIF', 'MACIF', 'AXA', 'ALLIANZ', 'GMF'], '📱'],
+  [CAT_NON_CLASSE, 'Non classé', 'depense', '#64748B', [], '❔'],
+  ['cat-salaire', 'Salaire', 'revenu', '#5EEAD4', ['SALAIRE', 'PAYCHECK'], '💼'],
+  ['cat-aides', 'Aides (CAF, APL…)', 'revenu', '#22D3EE', ['CAF DE', 'ACTION LOGEMENT', 'CPAM', 'FRANCE TRAVAIL', 'PRIME ACTIVITE'], '🏛️'],
+  [CAT_AUTRES_REVENUS, 'Autres revenus', 'revenu', '#A3E635', ['SAVEBACK', 'INTEREST', 'CASHBACK', 'DIVIDEND', 'REMBOURSEMENT', 'PAYPAL'], '💶'],
+  [CAT_VIREMENTS_INTERNES, 'Virements entre mes comptes', 'transfert', '#475569', ['VERSEMENT CARTE', 'VERSEMENT DAB'], '🔁'],
+  ['cat-investissements', 'Investissements & épargne', 'transfert', '#0EA5E9', ['SAVINGS PLAN', 'VERSEMENT PEA', 'BITSTACK', 'LIVRET', 'EPARGNE'], '📈'],
 ]
 
 /** Correspondance des catégories Dime vers celles de l'appli. */
@@ -47,12 +47,18 @@ export const normaliser = (s: string) =>
 
 /** Crée les catégories par défaut au premier lancement (sans écraser celles modifiées). */
 export async function initialiserCategories() {
-  const existantes = new Set((await db.categories.toCollection().primaryKeys()) as string[])
+  const existantes = new Map((await db.categories.toArray()).map((c) => [c.id, c]))
   const manquantes = DEFAUTS.filter(([id]) => !existantes.has(id)).map(
-    ([id, nom, type, couleur, motsCles]): Categorie => ({ id, nom, type, couleur, motsCles, ordre: DEFAUTS.findIndex((d) => d[0] === id), updatedAt: 0 }),
+    ([id, nom, type, couleur, motsCles, emoji]): Categorie => ({ id, nom, emoji, type, couleur, motsCles, ordre: DEFAUTS.findIndex((d) => d[0] === id), updatedAt: 0 }),
   )
   // updatedAt = 0 : une version modifiée sur un autre appareil gagnera toujours à la fusion.
   if (manquantes.length) await db.categories.bulkPut(manquantes)
+  // Ajoute l'emoji par défaut aux catégories créées avant qu'il existe (sans toucher à la date de modification).
+  const sansEmoji = DEFAUTS.flatMap(([id, , , , , emoji]) => {
+    const c = existantes.get(id)
+    return c && !c.emoji ? [{ ...c, emoji }] : []
+  })
+  if (sansEmoji.length) await db.categories.bulkPut(sansEmoji)
 }
 
 /**
@@ -87,6 +93,7 @@ export async function categorieDepuisDime(nomDime: string, montant: number, cate
   const nouvelle: Categorie = {
     id,
     nom: nomDime,
+    emoji: '🏷️',
     type: montant > 0 ? 'revenu' : 'depense',
     couleur: COULEURS[categories.length % COULEURS.length],
     motsCles: [],
@@ -137,3 +144,7 @@ export function motCleSuggere(libelle: string): string {
     .filter((m) => m.length > 1 && !/\d/.test(m))
   return mots.slice(0, 2).join(' ')
 }
+
+export const EMOJIS = ['🛒', '⛽', '🍔', '🍕', '☕', '🎉', '🍻', '👕', '💡', '🏥', '💊', '🏃', '🏠', '📱', '🚗', '🚆', '✈️', '🎁', '🐶', '🎮', '📚', '💇', '💼', '🏛️', '💶', '🔁', '📈', '🏷️', '❔']
+
+export const emojiDe = (c?: Pick<Categorie, 'emoji' | 'nom'>) => c?.emoji || (c?.nom ?? '?').charAt(0)

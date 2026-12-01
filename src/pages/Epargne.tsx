@@ -68,7 +68,7 @@ export default function Epargne() {
       {tries.length === 0 ? (
         <Carte className="flex flex-col gap-3 p-5">
           <p className="m-0 text-[14px] text-doux leading-relaxed">
-            Ajoute tes livrets à la main, ou importe ton relevé Banque Postale depuis la page Dépenses : le Livret A et le LEP seront créés et mis à jour automatiquement.
+            Ajoute tes livrets à la main, ou importe ton relevé Banque Postale depuis la page Dépenses (ou depuis la page d’un livret) : le Livret A et le LEP seront créés et mis à jour automatiquement.
           </p>
           <Bouton onClick={() => setCreation(true)}>
             <IcPlus taille={18} /> Ajouter un livret

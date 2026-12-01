@@ -1,0 +1,366 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { moyenneCategorie, suggestions, suivre, type SuiviLigne } from '../budget'
+import { emojiDe } from '../categories'
+import { aujourdhui, db, nouvelId, type Categorie, type GroupeBudget, type LigneBudget } from '../db'
+import { euros, lireMontant } from '../format'
+import { Montant, useMasque } from '../components/Montant'
+import { GrilleCategories } from '../components/GrilleCategories'
+import { Bouton, Carte, Champ, classeSaisie, Jauge, Page, Panneau } from '../components/ui'
+import { IcChevron, IcPlus, IcRetour } from '../components/Icones'
+
+const GROUPES: Record<GroupeBudget, { titre: string; aide: string; couleur: string; vide: string }> = {
+  entree: { titre: 'Entrées fixes', aide: 'Salaire, aides, ce qui arrive chaque mois', couleur: '#5EEAD4', vide: 'Ajoute ton salaire, la CAF…' },
+  fixe: { titre: 'Charges fixes', aide: 'Loyer, abonnements, assurances', couleur: '#818CF8', vide: 'Ajoute ton loyer, ton forfait…' },
+  investissement: { titre: 'Épargne & investissements', aide: 'Ce que tu mets de côté chaque mois', couleur: '#38BDF8', vide: 'Ajoute ton versement PEA, livret…' },
+  variable: { titre: 'Dépenses variables', aide: 'Une enveloppe par catégorie : courses, essence…', couleur: '#FBBF24', vide: 'Crée tes enveloppes : courses, essence, sorties…' },
+}
+
+const libelleMois = (m: string) => {
+  const s = new Date(`${m}-01T12:00:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
+  return s.charAt(0).toUpperCase() + s.slice(1)
+}
+const decalerMois = (m: string, n: number) => {
+  const d = new Date(`${m}-01T12:00:00`)
+  d.setMonth(d.getMonth() + n)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+const jourTexte = (j?: number) => (j ? (j === 1 ? 'le 1er' : `le ${j}`) : '')
+
+export default function Budget() {
+  const { masque } = useMasque()
+  const [mois, setMois] = useState(aujourdhui().slice(0, 7))
+  const [edition, setEdition] = useState<{ groupe: GroupeBudget; ligne?: LigneBudget } | null>(null)
+  const lignes = useLiveQuery(() => db.budget.filter((l) => !l.deleted).toArray(), [])
+  const ops = useLiveQuery(() => db.operations.filter((o) => !o.deleted && !o.fusionneDans).toArray(), [])
+  const categories = useLiveQuery(() => db.categories.filter((c) => !c.deleted).toArray(), [])
+
+  const suivi = useMemo(() => (lignes && ops && categories ? suivre(lignes, ops, categories, mois) : null), [lignes, ops, categories, mois])
+  const parId = useMemo(() => new Map((categories ?? []).map((c) => [c.id, c])), [categories])
+
+  if (!suivi || !lignes || !ops || !categories) return null
+
+  const estMoisCourant = mois === aujourdhui().slice(0, 7)
+  const finMois = new Date(Number(mois.slice(0, 4)), Number(mois.slice(5, 7)), 0).getDate()
+  const joursRestants = estMoisCourant ? finMois - new Date().getDate() + 1 : 0
+  const resteVariables = suivi.totaux.variables - suivi.depenseVariables
+  const vide = lignes.length === 0
+
+  return (
+    <Page titre="Budget" retour>
+      <div className="flex items-center justify-between -mt-2">
+        <button type="button" aria-label="Mois précédent" onClick={() => setMois(decalerMois(mois, -1))} className="w-11 h-11 rounded-full flex items-center justify-center text-doux active:bg-carte">
+          <IcRetour />
+        </button>
+        <span className="font-titre font-semibold text-lg">{libelleMois(mois)}</span>
+        <button type="button" aria-label="Mois suivant" onClick={() => setMois(decalerMois(mois, 1))} className="w-11 h-11 rounded-full flex items-center justify-center text-doux active:bg-carte">
+          <IcChevron />
+        </button>
+      </div>
+
+      <section className="bg-carte rounded-[28px] p-5 flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <span className="text-xs tracking-[0.06em] uppercase text-doux">Reste prévu à la fin du mois</span>
+          <span className={`font-titre font-bold text-[38px] leading-tight ${suivi.totaux.marge < 0 ? 'text-rouge' : ''}`}>
+            <Montant valeur={suivi.totaux.marge} signe />
+          </span>
+        </div>
+        <div className="grid grid-cols-4 gap-1.5 text-center">
+          {(
+            [
+              ['Entrées', suivi.totaux.entrees, '#5EEAD4'],
+              ['Fixes', suivi.totaux.fixes, '#818CF8'],
+              ['Épargne', suivi.totaux.investissements, '#38BDF8'],
+              ['Variables', suivi.totaux.variables, '#FBBF24'],
+            ] as const
+          ).map(([l, v, c]) => (
+            <div key={l} className="bg-fond rounded-2xl py-2.5 px-1">
+              <div className="font-titre font-semibold text-[15px]" style={{ color: c }}>
+                {masque ? '••' : euros(v)}
+              </div>
+              <div className="text-[11px] text-doux">{l}</div>
+            </div>
+          ))}
+        </div>
+        {suivi.totaux.variables > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <div className="flex justify-between text-[13px]">
+              <span className="text-doux">Enveloppes variables</span>
+              <span>
+                <Montant valeur={suivi.depenseVariables} /> / <Montant valeur={suivi.totaux.variables} />
+              </span>
+            </div>
+            <Jauge valeur={suivi.depenseVariables / suivi.totaux.variables} couleur={resteVariables < 0 ? '#F87171' : '#FBBF24'} />
+            {estMoisCourant && (
+              <span className="text-xs text-doux">
+                {resteVariables >= 0 ? (
+                  <>
+                    Il te reste <Montant valeur={resteVariables} />, soit <strong className="text-texte">{masque ? '••' : euros(resteVariables / Math.max(1, joursRestants))}</strong> par jour pendant {joursRestants} jour{joursRestants > 1 ? 's' : ''}.
+                  </>
+                ) : (
+                  <span className="text-rouge">
+                    Enveloppes dépassées de <Montant valeur={-resteVariables} />.
+                  </span>
+                )}
+              </span>
+            )}
+          </div>
+        )}
+        {suivi.horsBudget > 0 && (
+          <span className="text-xs text-doux">
+            Hors budget ce mois-ci : <Montant valeur={suivi.horsBudget} /> (dépenses sans enveloppe)
+          </span>
+        )}
+      </section>
+
+      {vide && (
+        <p className="m-0 text-[13px] text-doux leading-relaxed px-1">
+          Construis ton mois type en 4 blocs. Pour les entrées et les charges fixes, l’appli te propose ce qu’elle a trouvé dans tes relevés : un appui suffit pour les ajouter.
+        </p>
+      )}
+
+      {(['entree', 'fixe', 'investissement'] as const).map((g) => (
+        <Section key={g} groupe={g} total={suivi.totaux[g === 'entree' ? 'entrees' : g === 'fixe' ? 'fixes' : 'investissements']} onAjouter={() => setEdition({ groupe: g })}>
+          {(g === 'entree' ? suivi.entrees : g === 'fixe' ? suivi.fixes : suivi.investissements).map((s, i, l) => (
+            <LigneFixe key={s.ligne.id} s={s} derniere={i === l.length - 1} onClick={() => setEdition({ groupe: g, ligne: s.ligne })} />
+          ))}
+        </Section>
+      ))}
+
+      <Section groupe="variable" total={suivi.totaux.variables} onAjouter={() => setEdition({ groupe: 'variable' })} grille>
+        {suivi.variables.map((s) => (
+          <Enveloppe key={s.ligne.id} s={s} cat={parId.get(s.ligne.categorieId ?? '')} onClick={() => setEdition({ groupe: 'variable', ligne: s.ligne })} />
+        ))}
+      </Section>
+
+      {edition && <PanneauLigne groupe={edition.groupe} ligne={edition.ligne} lignes={lignes} ops={ops} categories={categories} onFermer={() => setEdition(null)} />}
+    </Page>
+  )
+}
+
+function Section({ groupe, total, onAjouter, grille, children }: { groupe: GroupeBudget; total: number; onAjouter: () => void; grille?: boolean; children: ReactNode[] }) {
+  const g = GROUPES[groupe]
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-end justify-between px-1 gap-3">
+        <div className="flex flex-col">
+          <h2 className="m-0 text-[15px] font-semibold flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full" style={{ background: g.couleur }} />
+            {g.titre}
+          </h2>
+          <span className="text-xs text-doux">{g.aide}</span>
+        </div>
+        <span className="font-titre font-semibold text-[15px] whitespace-nowrap">
+          <Montant valeur={total} />
+          <span className="text-doux text-xs font-sans font-normal"> /mois</span>
+        </span>
+      </div>
+      {children.length === 0 ? (
+        <button type="button" onClick={onAjouter} className="bg-carte rounded-3xl p-4 text-left text-sm text-doux flex items-center gap-3">
+          <span className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background: `${g.couleur}22`, color: g.couleur }}>
+            <IcPlus taille={18} />
+          </span>
+          {g.vide}
+        </button>
+      ) : grille ? (
+        <div className="grid grid-cols-2 min-[900px]:grid-cols-4 gap-2.5">
+          {children}
+          <button type="button" onClick={onAjouter} className="rounded-3xl border border-dashed border-ligne min-h-[132px] flex flex-col items-center justify-center gap-1 text-doux text-sm">
+            <IcPlus taille={20} /> Enveloppe
+          </button>
+        </div>
+      ) : (
+        <Carte className="!py-1">
+          {children}
+          <button type="button" onClick={onAjouter} className="w-full flex items-center gap-2 py-3 text-sm text-doux border-t border-ligne">
+            <IcPlus taille={16} /> Ajouter
+          </button>
+        </Carte>
+      )}
+    </div>
+  )
+}
+
+function LigneFixe({ s, derniere, onClick }: { s: SuiviLigne; derniere: boolean; onClick: () => void }) {
+  const avenir = !s.passe && s.ligne.jour && s.ligne.jour >= new Date().getDate()
+  return (
+    <button type="button" onClick={onClick} className={`w-full flex items-center gap-3 py-3 text-left ${derniere ? '' : 'border-b border-ligne'}`}>
+      <span className="flex-1 min-w-0 flex flex-col">
+        <span className="text-[15px] truncate">{s.ligne.nom}</span>
+        <span className="text-xs text-doux truncate">
+          {[jourTexte(s.ligne.jour), s.ligne.motCle ? (s.passe ? 'passé ✓' : avenir ? 'à venir' : 'pas encore vu') : null].filter(Boolean).join(' · ') || 'Montant prévu'}
+        </span>
+      </span>
+      <span className={`font-titre font-semibold text-[15px] ${s.passe ? 'text-menthe' : ''}`}>
+        <Montant valeur={s.ligne.montant} />
+      </span>
+    </button>
+  )
+}
+
+function Enveloppe({ s, cat, onClick }: { s: SuiviLigne; cat?: Categorie; onClick: () => void }) {
+  const reste = s.ligne.montant - s.reel
+  const couleur = cat?.couleur ?? '#FBBF24'
+  return (
+    <button type="button" onClick={onClick} className="bg-carte rounded-3xl p-4 flex flex-col gap-1.5 text-left min-h-[132px]">
+      <span className="flex items-center gap-2 text-[14px] font-semibold">
+        <span aria-hidden="true">{emojiDe(cat)}</span>
+        <span className="truncate">{cat?.nom ?? s.ligne.nom}</span>
+      </span>
+      <span className={`font-titre font-bold text-[24px] leading-tight ${reste < 0 ? 'text-rouge' : ''}`}>
+        <Montant valeur={Math.abs(reste)} />
+        <span className="text-doux text-[13px] font-sans font-normal"> {reste < 0 ? 'de trop' : 'restants'}</span>
+      </span>
+      <span className="text-xs text-doux">
+        {s.reel > 0 ? (
+          <>
+            <Montant valeur={s.reel} /> sur <Montant valeur={s.ligne.montant} />
+          </>
+        ) : (
+          'Rien dépensé'
+        )}
+      </span>
+      <div className="mt-auto">
+        <Jauge valeur={s.reel / (s.ligne.montant || 1)} couleur={reste < 0 ? '#F87171' : couleur} />
+      </div>
+    </button>
+  )
+}
+
+function PanneauLigne({
+  groupe,
+  ligne,
+  lignes,
+  ops,
+  categories,
+  onFermer,
+}: {
+  groupe: GroupeBudget
+  ligne?: LigneBudget
+  lignes: LigneBudget[]
+  ops: Parameters<typeof suggestions>[1]
+  categories: Categorie[]
+  onFermer: () => void
+}) {
+  const [nom, setNom] = useState(ligne?.nom ?? '')
+  const [montant, setMontant] = useState(ligne ? String(ligne.montant).replace('.', ',') : '')
+  const [jour, setJour] = useState(ligne?.jour ? String(ligne.jour) : '')
+  const [motCle, setMotCle] = useState(ligne?.motCle ?? '')
+  const [categorieId, setCategorieId] = useState(ligne?.categorieId ?? '')
+  const [confirmer, setConfirmer] = useState(false)
+  const variable = groupe === 'variable'
+
+  const propositions = useMemo(() => (!ligne && !variable ? suggestions(groupe as 'entree' | 'fixe' | 'investissement', ops, categories, lignes) : []), [ligne, variable, groupe, ops, categories, lignes])
+  const libres = useMemo(() => {
+    const prises = new Set(lignes.filter((l) => l.groupe === 'variable' && l.id !== ligne?.id).map((l) => l.categorieId))
+    return categories.filter((c) => c.type === 'depense' && !prises.has(c.id)).sort((a, b) => a.ordre - b.ordre)
+  }, [categories, lignes, ligne])
+  const moyenne = variable && categorieId ? moyenneCategorie(categorieId, ops) : null
+  const valide = lireMontant(montant) > 0 && (variable ? !!categorieId : nom.trim() !== '')
+
+  const enregistrer = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!valide) return
+    const cat = categories.find((c) => c.id === categorieId)
+    await db.budget.put({
+      id: ligne?.id ?? nouvelId(),
+      groupe,
+      nom: variable ? (cat?.nom ?? nom) : nom.trim(),
+      montant: lireMontant(montant),
+      jour: jour ? Math.min(31, Math.max(1, Number(jour))) : undefined,
+      motCle: motCle.trim() || undefined,
+      categorieId: variable ? categorieId : undefined,
+      ordre: ligne?.ordre ?? lignes.length,
+      updatedAt: Date.now(),
+    })
+    onFermer()
+  }
+
+  return (
+    <Panneau titre={`${ligne ? 'Modifier' : 'Ajouter'} · ${GROUPES[groupe].titre}`} ouvert onFermer={onFermer}>
+      <form onSubmit={enregistrer} className="flex flex-col gap-4">
+        {propositions.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <span className="text-[13px] text-doux">Trouvé dans tes relevés — touche pour remplir</span>
+            <div className="flex flex-wrap gap-2">
+              {propositions.map((p) => (
+                <button
+                  key={p.motCle}
+                  type="button"
+                  onClick={() => {
+                    setNom(p.nom)
+                    setMontant(String(p.montant).replace('.', ','))
+                    setJour(String(p.jour))
+                    setMotCle(p.motCle)
+                  }}
+                  className="min-h-9 py-1.5 px-3 rounded-full bg-fond border border-ligne text-[13px] text-left"
+                >
+                  {p.nom} · {euros(p.montant)}
+                  {p.jour ? ` · le ${p.jour}` : ''}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {variable ? (
+          <div className="flex flex-col gap-2">
+            <span className="text-[13px] text-doux">Catégorie suivie</span>
+            <GrilleCategories categories={libres} choisie={categorieId} onChoisir={(c) => setCategorieId(c.id)} />
+          </div>
+        ) : (
+          <Champ libelle="Nom">
+            <input className={classeSaisie} value={nom} onChange={(e) => setNom(e.target.value)} placeholder={groupe === 'entree' ? 'Salaire' : groupe === 'fixe' ? 'Loyer' : 'Versement PEA'} required />
+          </Champ>
+        )}
+
+        <div className="grid grid-cols-[1fr_120px] gap-3">
+          <Champ libelle="Montant par mois (€)" aide={moyenne != null ? `Tu dépenses en moyenne ${euros(moyenne)} par mois` : undefined}>
+            <input className={classeSaisie} inputMode="decimal" value={montant} onChange={(e) => setMontant(e.target.value)} placeholder="0" required />
+          </Champ>
+          {!variable && (
+            <Champ libelle="Jour">
+              <input className={classeSaisie} inputMode="numeric" value={jour} onChange={(e) => setJour(e.target.value.replace(/\D/g, ''))} placeholder="5" />
+            </Champ>
+          )}
+        </div>
+        {moyenne != null && !montant && (
+          <button type="button" onClick={() => setMontant(String(moyenne))} className="self-start -mt-2 text-sm text-menthe underline underline-offset-4 h-9">
+            Utiliser {euros(moyenne)}
+          </button>
+        )}
+
+        {!variable && (
+          <Champ libelle="Mot-clé sur le relevé (facultatif)" aide="Pour cocher automatiquement la ligne quand l’opération apparaît sur un relevé.">
+            <input className={classeSaisie} value={motCle} onChange={(e) => setMotCle(e.target.value.toUpperCase())} placeholder="ex. ROUCAYROL" />
+          </Champ>
+        )}
+
+        <Bouton type="submit" disabled={!valide}>
+          Enregistrer
+        </Bouton>
+        {ligne &&
+          (confirmer ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Bouton variante="secondaire" onClick={() => setConfirmer(false)}>
+                Annuler
+              </Bouton>
+              <Bouton
+                variante="danger"
+                onClick={async () => {
+                  await db.budget.put({ ...ligne, deleted: true, updatedAt: Date.now() })
+                  onFermer()
+                }}
+              >
+                Supprimer
+              </Bouton>
+            </div>
+          ) : (
+            <Bouton variante="danger" onClick={() => setConfirmer(true)}>
+              Supprimer
+            </Bouton>
+          ))}
+      </form>
+    </Panneau>
+  )
+}

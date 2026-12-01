@@ -7,6 +7,8 @@ import Epargne from './pages/Epargne'
 import Depenses from './pages/Depenses'
 import Categories from './pages/Categories'
 import Livret from './pages/Livret'
+import Budget from './pages/Budget'
+import { FournisseurAjoutRapide } from './components/AjoutRapide'
 import Reglages from './pages/Reglages'
 import { IcInvestir, IcObjectifs } from './components/Icones'
 
@@ -14,6 +16,7 @@ export default function App() {
   return (
     <FournisseurMasque>
       <HashRouter>
+        <FournisseurAjoutRapide>
         <div className="flex min-h-screen">
           <NavOrdi />
           <main className="flex-1 min-w-0">
@@ -34,8 +37,9 @@ export default function App() {
                     />
                   }
                 />
-                <Route path="/budget" element={<Depenses />} />
-                <Route path="/budget/categories" element={<Categories />} />
+                <Route path="/depenses" element={<Depenses />} />
+                <Route path="/budget" element={<Budget />} />
+                <Route path="/categories" element={<Categories />} />
                 <Route
                   path="/objectifs"
                   element={
@@ -55,6 +59,7 @@ export default function App() {
           </main>
         </div>
         <NavMobile />
+        </FournisseurAjoutRapide>
       </HashRouter>
     </FournisseurMasque>
   )

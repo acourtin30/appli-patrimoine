@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
-import { CAT_NON_CLASSE, COULEURS, normaliser, reclasserTout } from '../categories'
+import { CAT_NON_CLASSE, COULEURS, EMOJIS, emojiDe, normaliser, reclasserTout } from '../categories'
 import { db, nouvelId, type Categorie, type TypeCategorie } from '../db'
 import { Bouton, BoutonRond, Carte, Champ, classeSaisie, Page, Panneau } from '../components/ui'
 import { IcChevron, IcFermer, IcPlus } from '../components/Icones'
@@ -47,7 +47,9 @@ export default function Categories() {
             <Carte className="!py-1">
               {liste.map((c, i) => (
                 <button key={c.id} type="button" onClick={() => setEdition(c)} className={`w-full flex items-center gap-3 py-3 text-left ${i < liste.length - 1 ? 'border-b border-ligne' : ''}`}>
-                  <span className="w-3 h-3 rounded-full shrink-0" style={{ background: c.couleur }} />
+                  <span className="w-10 h-10 rounded-[14px] shrink-0 flex items-center justify-center text-[19px]" style={{ background: `${c.couleur}29` }} aria-hidden="true">
+                    {emojiDe(c)}
+                  </span>
                   <span className="flex-1 min-w-0 flex flex-col">
                     <span className="text-[15px] truncate">{c.nom}</span>
                     <span className="text-xs text-doux truncate">
@@ -79,6 +81,7 @@ function PanneauCategorie({ cat, nb, onFermer }: { cat: Categorie | null; nb: nu
   const [nom, setNom] = useState(cat?.nom ?? '')
   const [type, setType] = useState<TypeCategorie>(cat?.type ?? 'depense')
   const [couleur, setCouleur] = useState(cat?.couleur ?? COULEURS[nb % COULEURS.length])
+  const [emoji, setEmoji] = useState(cat?.emoji ?? '🏷️')
   const [motsCles, setMotsCles] = useState<string[]>(cat?.motsCles ?? [])
   const [nouveau, setNouveau] = useState('')
   const [confirmer, setConfirmer] = useState(false)
@@ -96,6 +99,7 @@ function PanneauCategorie({ cat, nb, onFermer }: { cat: Categorie | null; nb: nu
     await db.categories.put({
       id: cat?.id ?? `cat-${nouvelId()}`,
       nom: nom.trim(),
+      emoji,
       type,
       couleur,
       motsCles: motsFinaux,
@@ -127,6 +131,16 @@ function PanneauCategorie({ cat, nb, onFermer }: { cat: Categorie | null; nb: nu
               {{ depense: 'Dépense', revenu: 'Entrée', transfert: 'Mis à part' }[t]}
             </button>
           ))}
+        </div>
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] text-doux">Icône</span>
+          <div className="flex flex-wrap gap-1.5">
+            {EMOJIS.map((e) => (
+              <button key={e} type="button" aria-label={`Icône ${e}`} aria-pressed={emoji === e} onClick={() => setEmoji(e)} className={`w-11 h-11 rounded-xl text-[22px] ${emoji === e ? 'bg-ligne outline outline-2 outline-menthe' : ''}`}>
+                {e}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="flex flex-col gap-2">
           <span className="text-[13px] text-doux">Couleur</span>

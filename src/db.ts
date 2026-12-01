@@ -43,6 +43,7 @@ export type TypeCategorie = 'depense' | 'revenu' | 'transfert'
 
 export interface Categorie extends Base {
   nom: string
+  emoji?: string
   couleur: string
   type: TypeCategorie
   motsCles: string[]
@@ -67,6 +68,23 @@ export interface Operation extends Base {
   fusionneDans?: string
 }
 
+export type GroupeBudget = 'entree' | 'fixe' | 'investissement' | 'variable'
+
+/** Ligne du budget prévisionnel mensuel. */
+export interface LigneBudget extends Base {
+  groupe: GroupeBudget
+  nom: string
+  /** Montant prévu par mois */
+  montant: number
+  /** Jour du mois (prélèvement, paie…) */
+  jour?: number
+  /** Pour les dépenses variables : la catégorie suivie */
+  categorieId?: string
+  /** Pour reconnaître l'opération sur les relevés (ex. « BOUYGUES ») */
+  motCle?: string
+  ordre: number
+}
+
 /** Photo du patrimoine à une date, pour tracer l'évolution. Une par jour. */
 export interface Instantane extends Base {
   date: string
@@ -85,6 +103,7 @@ class BasePatrimoine extends Dexie {
   categories!: Table<Categorie, string>
   operations!: Table<Operation, string>
   instantanes!: Table<Instantane, string>
+  budget!: Table<LigneBudget, string>
   reglages!: Table<Reglage, string>
 
   constructor() {
@@ -120,13 +139,22 @@ class BasePatrimoine extends Dexie {
           } satisfies Mouvement)
         }
       })
+    this.version(3).stores({
+      comptes: 'id, type, updatedAt',
+      mouvements: 'id, compteId, date, cle',
+      categories: 'id',
+      operations: 'id, date, categorieId, source, cle, fusionneDans',
+      instantanes: 'id, date',
+      budget: 'id, groupe',
+      reglages: 'cle',
+    })
   }
 }
 
 export const db = new BasePatrimoine()
 
 /** Tables incluses dans les sauvegardes et la fusion. */
-export const TABLES_SYNCHRO = ['comptes', 'mouvements', 'categories', 'operations', 'instantanes'] as const
+export const TABLES_SYNCHRO = ['comptes', 'mouvements', 'categories', 'operations', 'instantanes', 'budget'] as const
 export type TableSynchro = (typeof TABLES_SYNCHRO)[number]
 
 export const nouvelId = () =>
