@@ -41,7 +41,7 @@ export function PanneauImport({ ouvert, onFermer }: { ouvert: boolean; onFermer:
       const morceaux = [`${r.ajoutees} opération${r.ajoutees > 1 ? 's' : ''} ajoutée${r.ajoutees > 1 ? 's' : ''}`]
       if (r.rapprochees) morceaux.push(`${r.rapprochees} retrouvée${r.rapprochees > 1 ? 's' : ''} aussi dans Dime (comptée${r.rapprochees > 1 ? 's' : ''} une seule fois)`)
       if (a.livrets.length) morceaux.push('livrets mis à jour')
-      if (r.investissements) morceaux.push(`${r.investissements} opération${r.investissements > 1 ? 's' : ''} d’investissement (PEA / CTO)`)
+      if (r.investissements) morceaux.push(`${r.investissements} opération${r.investissements > 1 ? 's' : ''} d’investissement (${a.investParEnveloppe.map((x) => x.enveloppe).join(', ')})`)
       setEtape({ nom: 'fini', texte: morceaux.join(', ') + '.' })
     } catch (e) {
       setErreur((e as Error).message)
@@ -58,12 +58,12 @@ export function PanneauImport({ ouvert, onFermer }: { ouvert: boolean; onFermer:
 
   return (
     <Panneau titre="Importer un relevé" ouvert={ouvert} onFermer={fermer}>
-      <input ref={champ} type="file" accept=".pdf,.csv,application/pdf,text/csv" className="hidden" onChange={(e) => choisir(e.target.files?.[0])} />
+      <input ref={champ} type="file" accept=".pdf,.csv,application/pdf,text/csv,text/comma-separated-values" className="hidden" onChange={(e) => choisir(e.target.files?.[0])} />
 
       {etape.nom === 'choix' && (
         <div className="flex flex-col gap-4">
           <p className="m-0 text-[14px] text-doux leading-relaxed">
-            Dépose ton relevé <strong className="text-texte font-semibold">PDF Banque Postale</strong> ou <strong className="text-texte font-semibold">Trade Republic</strong>, ou ton <strong className="text-texte font-semibold">export CSV Dime</strong>. Tout est rangé au bon endroit : dépenses, livrets, PEA et CTO. Les opérations déjà importées sont ignorées : tu peux réimporter sans risque de doublon.
+            Dépose ton relevé <strong className="text-texte font-semibold">PDF Banque Postale</strong> ou <strong className="text-texte font-semibold">Trade Republic</strong>, ou un <strong className="text-texte font-semibold">export CSV</strong> (Trade Republic ou Dime). Tout est rangé au bon endroit : dépenses, livrets, PEA et CTO. Les opérations déjà importées sont ignorées : tu peux réimporter sans risque de doublon.
           </p>
           <Bouton onClick={() => champ.current?.click()}>
             <IcImporter taille={18} /> Choisir un fichier
@@ -87,9 +87,14 @@ export function PanneauImport({ ouvert, onFermer }: { ouvert: boolean; onFermer:
             <Chiffre libelle="Entrées" valeur={euros(etape.apercu.revenus)} couleur="text-texte" />
           </div>
           {etape.apercu.investissements > 0 && (
-            <div className="flex justify-between items-center bg-fond rounded-2xl p-3 text-sm">
-              <span>Investissements (ordres, versements)</span>
-              <span className="font-titre font-semibold text-ciel">{etape.apercu.investissements}</span>
+            <div className="flex flex-col gap-1.5 bg-fond rounded-2xl p-3 text-sm">
+              <span className="text-xs text-doux">Investissements (ordres, versements, dividendes)</span>
+              {etape.apercu.investParEnveloppe.map((x) => (
+                <div key={x.enveloppe} className="flex justify-between">
+                  <span>{x.enveloppe}</span>
+                  <span className="font-titre font-semibold text-ciel">{x.n}</span>
+                </div>
+              ))}
             </div>
           )}
           {derniersSoldes(etape.apercu).length > 0 && (

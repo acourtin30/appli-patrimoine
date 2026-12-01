@@ -22,6 +22,8 @@ export interface OperationLue {
   compte: string
   /** Catégorie donnée par la source (Dime) */
   categorieSource?: string
+  /** Catégorie imposée par l'import (ex. achat de titres → investissements) */
+  categorieForcee?: string
 }
 
 export interface MouvementLivretLu {
@@ -43,6 +45,10 @@ export interface OperationInvestLue {
   isin?: string
   nom?: string
   quantite?: number
+  /** Prix unitaire, s'il est connu */
+  cours?: number
+  /** Frais de l'ordre (déjà compris dans le montant) */
+  frais?: number
   /** Montant en euros (positif) */
   montant: number
   libelle?: string
@@ -57,7 +63,7 @@ export interface ReleveLu {
   soldesLivrets: SoldeLivretLu[]
   mouvementsLivrets: MouvementLivretLu[]
   /** Opérations d'investissement, par enveloppe (PEA, CTO…) */
-  investissements?: { enveloppe: 'PEA' | 'CTO'; banque: string; ops: OperationInvestLue[] }[]
+  investissements?: { enveloppe: 'PEA' | 'CTO' | 'Crypto'; banque: string; ops: OperationInvestLue[] }[]
 }
 
 export const MOIS_FR: Record<string, number> = {

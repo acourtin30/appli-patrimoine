@@ -1,6 +1,7 @@
 import { estBanquePostale, lireBanquePostale } from './banquePostale'
 import { estDime, lireDime } from './dime'
 import { estTradeRepublic, lireTradeRepublic } from './tradeRepublic'
+import { estTradeRepublicCsv, lireTradeRepublicCsv } from './tradeRepublicCsv'
 import type { ElementTexte, ReleveLu } from './types'
 
 /** Extrait les morceaux de texte positionnés d'un PDF (pdf.js chargé à la demande). */
@@ -30,6 +31,7 @@ export async function lireFichier(fichier: File): Promise<ReleveLu> {
     throw new Error('Ce PDF n’est pas reconnu. Pour l’instant, l’appli lit les relevés Banque Postale et Trade Republic.')
   }
   const texte = await fichier.text()
+  if (estTradeRepublicCsv(texte)) return lireTradeRepublicCsv(texte)
   if (estDime(texte)) return lireDime(texte)
-  throw new Error('Ce fichier n’est pas reconnu. Formats acceptés : relevé PDF Banque Postale ou Trade Republic, export CSV de Dime.')
+  throw new Error('Ce fichier n’est pas reconnu. Formats acceptés : relevé PDF Banque Postale ou Trade Republic, export CSV Trade Republic ou Dime.')
 }

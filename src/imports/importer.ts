@@ -20,21 +20,34 @@ export interface ApercuImport {
   revenus: number
   livrets: { livret: string; solde: number; date: string; nouveau: boolean }[]
   mouvementsLivrets: number
-  /** Nouvelles opérations d'investissement (ordres, versements PEA, dividendes) */
+  /** Nouvelles opérations d'investissement (ordres, versements PEA, dividendes), par enveloppe */
   investissements: number
+  investParEnveloppe: { enveloppe: string; n: number }[]
   du?: string
   au?: string
 }
 
-/** Clés anti-doublon : deux opérations identiques le même jour sont numérotées dans l'ordre du relevé. */
-function cles(releve: ReleveLu): string[] {
+/**
+ * Clés anti-doublon : deux opérations identiques le même jour sont numérotées dans l'ordre du relevé.
+ * Pour Trade Republic, le libellé n'entre pas dans la clé : le PDF et l'export CSV n'écrivent pas les mêmes textes,
+ * mais une même opération a la même date et le même montant.
+ */
+function cles(releve: ReleveLu, ancienFormat = false): string[] {
   const vus = new Map<string, number>()
   return releve.operations.map((o) => {
-    const base = `${releve.source}|${o.date}|${o.montant.toFixed(2)}|${normaliser(o.libelle).slice(0, 40)}`
+    const sansLibelle = releve.source === 'trade-republic' && !ancienFormat
+    const base = `${releve.source}|${o.date}|${o.montant.toFixed(2)}${sansLibelle ? '' : `|${normaliser(o.libelle).slice(0, 40)}`}`
     const n = (vus.get(base) ?? 0) + 1
     vus.set(base, n)
     return `${base}#${n}`
   })
+}
+
+/** Index des opérations déjà importées (clé actuelle ou ancien format). */
+function dejaVues(releve: ReleveLu, existantes: Set<string>) {
+  const k = cles(releve)
+  const anciennes = releve.source === 'trade-republic' ? cles(releve, true) : k
+  return releve.operations.map((_, i) => existantes.has(k[i]) || existantes.has(anciennes[i]))
 }
 
 const cleMouvement = (livret: string, date: string, montant: number, n: number) => `${livret}|${date}|${montant.toFixed(2)}#${n}`
@@ -55,8 +68,8 @@ const trouverLivret = (comptes: Compte[], nom: string) =>
 
 export async function apercuImport(releve: ReleveLu): Promise<ApercuImport> {
   const existantes = new Set((await db.operations.toArray()).map((o) => o.cle))
-  const k = cles(releve)
-  const nouvellesOps = releve.operations.filter((_, i) => !existantes.has(k[i]))
+  const vues = dejaVues(releve, existantes)
+  const nouvellesOps = releve.operations.filter((_, i) => !vues[i])
   const comptes = await db.comptes.toArray()
   const mvtsExistants = new Set((await db.mouvements.toArray()).map((m) => m.cle).filter(Boolean))
   const km = clesMouvements(releve)
@@ -69,7 +82,10 @@ export async function apercuImport(releve: ReleveLu): Promise<ApercuImport> {
     revenus: arrondi(nouvellesOps.filter((o) => o.montant > 0).reduce((a, o) => a + o.montant, 0)),
     livrets: releve.soldesLivrets.map((s) => ({ ...s, nouveau: !trouverLivret(comptes, s.livret) })),
     mouvementsLivrets: km.filter((c) => !mvtsExistants.has(c)).length,
-    investissements: releve.investissements?.length ? await compterNouvellesInvest(releve.investissements) : 0,
+    ...(await (async () => {
+      const par = releve.investissements?.length ? await compterNouvellesInvest(releve.investissements) : []
+      return { investParEnveloppe: par, investissements: par.reduce((a, x) => a + x.n, 0) }
+    })()),
     du: dates[0],
     au: dates[dates.length - 1],
   }
@@ -94,13 +110,13 @@ export async function appliquerImport(releve: ReleveLu): Promise<{ ajoutees: num
   // 2. Opérations
   const existantes = new Set((await db.operations.toArray()).map((o) => o.cle))
   const k = cles(releve)
+  const vues = dejaVues(releve, existantes)
   const now = Date.now()
   const nouvelles: Operation[] = []
   for (let i = 0; i < releve.operations.length; i++) {
     const o = releve.operations[i]
-    if (existantes.has(k[i])) continue
-    const categorieId =
-      releve.source === 'dime' && o.categorieSource
+    if (vues[i]) continue
+    const categorieId = o.categorieForcee && categories.some((c) => c.id === o.categorieForcee) ? o.categorieForcee : releve.source === 'dime' && o.categorieSource
         ? await categorieDepuisDime(o.categorieSource, o.montant, categories)
         : categoriser(o.brut, o.montant, categories)
     nouvelles.push({

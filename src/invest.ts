@@ -162,16 +162,17 @@ export async function mettreAJourCours(actifId: string, cours: number, date: str
 
 // ————— Import des relevés —————
 
-async function enveloppePour(type: 'PEA' | 'CTO', banque: string): Promise<Enveloppe> {
+async function enveloppePour(type: 'PEA' | 'CTO' | 'Crypto', banque: string): Promise<Enveloppe> {
   const toutes = (await db.enveloppes.toArray()).filter((e) => !e.deleted)
   const e = toutes.find((x) => x.type === type && normaliser(x.banque ?? '') === normaliser(banque)) ?? toutes.find((x) => x.type === type)
   if (e) return e
   const nouvelle: Enveloppe = {
     id: nouvelId(),
-    nom: type === 'PEA' ? 'PEA' : 'CTO',
+    nom: type,
     type,
     banque,
-    especesExternes: type === 'CTO' && /trade republic/i.test(banque),
+    // Chez Trade Republic, le compte-titres et la crypto utilisent les espèces du compte courant
+    especesExternes: type !== 'PEA' && /trade republic/i.test(banque),
     ordre: toutes.length,
     updatedAt: Date.now(),
   }
@@ -192,7 +193,7 @@ export function clesInvest(groupe: { enveloppe: string; banque: string; ops: Ope
 
 export async function compterNouvellesInvest(groupes: NonNullable<import('./imports/types').ReleveLu['investissements']>) {
   const existantes = new Set((await db.transactions.toArray()).map((t) => t.cle).filter(Boolean))
-  return groupes.reduce((n, g) => n + clesInvest(g).filter((k) => !existantes.has(k)).length, 0)
+  return groupes.map((g) => ({ enveloppe: g.enveloppe, n: clesInvest(g).filter((k) => !existantes.has(k)).length })).filter((x) => x.n > 0)
 }
 
 export async function appliquerInvest(groupes: NonNullable<import('./imports/types').ReleveLu['investissements']>): Promise<number> {
@@ -213,7 +214,8 @@ export async function appliquerInvest(groupes: NonNullable<import('./imports/typ
         type: o.type,
         actifId: o.type === 'depot' || o.type === 'retrait' ? undefined : actifId,
         quantite: o.quantite,
-        cours: o.quantite ? arrondi((o.montant / o.quantite) * 10000) / 10000 : undefined,
+        cours: o.cours ?? (o.quantite ? Math.round((o.montant / o.quantite) * 10000) / 10000 : undefined),
+        frais: o.frais,
         montant: o.montant,
         libelle: o.libelle,
         cle: cles[i],
