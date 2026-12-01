@@ -1,4 +1,4 @@
-import { categorieDepuisDime, categoriser, CAT_VIREMENTS_INTERNES, initialiserCategories, normaliser, reclasserTout } from '../categories'
+import { categorieDepuisDime, categorieParMcc, categoriser, CAT_NON_CLASSE, CAT_VIREMENTS_INTERNES, initialiserCategories, normaliser, reclasserTout } from '../categories'
 import { arrondi, db, enregistrerInstantane, nouvelId, recalculerSolde, type Categorie, type Compte, type Mouvement, type Operation } from '../db'
 import type { ReleveLu } from './types'
 import { appliquerInvest, compterNouvellesInvest } from '../invest'
@@ -116,9 +116,15 @@ export async function appliquerImport(releve: ReleveLu): Promise<{ ajoutees: num
   for (let i = 0; i < releve.operations.length; i++) {
     const o = releve.operations[i]
     if (vues[i]) continue
-    const categorieId = o.categorieForcee && categories.some((c) => c.id === o.categorieForcee) ? o.categorieForcee : releve.source === 'dime' && o.categorieSource
-        ? await categorieDepuisDime(o.categorieSource, o.montant, categories)
-        : categoriser(o.brut, o.montant, categories)
+    let categorieId =
+      o.categorieForcee && categories.some((c) => c.id === o.categorieForcee)
+        ? o.categorieForcee
+        : releve.source === 'dime' && o.categorieSource
+          ? await categorieDepuisDime(o.categorieSource, o.montant, categories)
+          : categoriser(o.brut, o.montant, categories)
+    // Aucun mot-clé trouvé : le code commerçant de la carte donne souvent la bonne catégorie
+    const parMcc = categorieId === CAT_NON_CLASSE ? categorieParMcc(o.mcc) : undefined
+    if (parMcc && categories.some((c) => c.id === parMcc && !c.deleted)) categorieId = parMcc
     nouvelles.push({
       id: nouvelId(),
       date: o.date,
@@ -128,6 +134,9 @@ export async function appliquerImport(releve: ReleveLu): Promise<{ ajoutees: num
       compte: o.compte,
       source: releve.source,
       categorieId,
+      // Catégorie imposée (investissement, virement interne) : le reclassement automatique n'y touche pas
+      categorieManuelle: o.categorieForcee ? true : undefined,
+      mcc: o.mcc,
       cle: k[i],
       updatedAt: now,
     })

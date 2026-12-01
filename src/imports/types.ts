@@ -24,6 +24,8 @@ export interface OperationLue {
   categorieSource?: string
   /** Catégorie imposée par l'import (ex. achat de titres → investissements) */
   categorieForcee?: string
+  /** Code commerçant de la carte (MCC), pour classer quand aucun mot-clé ne correspond */
+  mcc?: string
 }
 
 export interface MouvementLivretLu {

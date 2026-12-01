@@ -91,8 +91,11 @@ export function categoriser(brut: string, montant: number, categories: Categorie
     for (const mot of c.motsCles) {
       const m = normaliser(mot)
       if (!m) continue
-      const pos = texte.indexOf(m.length <= 3 ? ` ${m} ` : m)
-      if (pos < 0) continue
+      // Le mot-clé doit commencer un mot (« ACTION » ne doit pas matcher « TRANSACTION ») ; 3 lettres ou moins : mot entier
+      const echappe = m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const trouve = new RegExp(m.length <= 3 ? `(^|[^A-Z0-9])${echappe}(?![A-Z0-9])` : `(^|[^A-Z0-9])${echappe}`).exec(texte)
+      if (!trouve) continue
+      const pos = trouve.index
       if (!meilleur || pos < meilleur.pos || (pos === meilleur.pos && m.length > meilleur.long)) meilleur = { id: c.id, pos, long: m.length }
     }
   }
@@ -129,7 +132,9 @@ export async function reclasserTout() {
   const ops = await db.operations.filter((o) => !o.deleted && !o.categorieManuelle && o.source !== 'dime' && o.source !== 'manuel').toArray()
   const maj: Operation[] = []
   for (const o of ops) {
-    const id = categoriser(o.brut, o.montant, categories)
+    let id = categoriser(o.brut, o.montant, categories)
+    const parMcc = id === CAT_NON_CLASSE ? categorieParMcc(o.mcc) : undefined
+    if (parMcc && categories.some((c) => c.id === parMcc && !c.deleted)) id = parMcc
     if (id !== o.categorieId) maj.push({ ...o, categorieId: id, updatedAt: Date.now() })
   }
   if (maj.length) await db.operations.bulkPut(maj)
@@ -166,3 +171,16 @@ export function motCleSuggere(libelle: string): string {
 export const EMOJIS = ['🛒', '⛽', '🍔', '🍕', '☕', '🎉', '🍻', '👕', '💡', '🏥', '💊', '🏃', '🏠', '📱', '🚗', '🚆', '✈️', '🎁', '🐶', '🎮', '📚', '💇', '💼', '🏛️', '💶', '🔁', '📈', '🏷️', '❔']
 
 export const emojiDe = (c?: Pick<Categorie, 'emoji' | 'nom'>) => c?.emoji || (c?.nom ?? '?').charAt(0)
+
+/** Codes commerçant des paiements par carte (MCC) → catégorie, utilisés quand aucun mot-clé ne correspond. */
+const MCC: [RegExp, string][] = [
+  [/^(5411|5422|5441|5451|5462|5499|5331|5310|5300)$/, 'cat-courses'],
+  [/^(5541|5542|5172|5983|4784|7523|9405|4111|4112|4121|4131|7512)$/, 'cat-essence'],
+  [/^(5811|5812|5813|5814)$/, 'cat-food'],
+  [/^(7832|7922|7929|7991|7996|7999|7011|4722|7911)$/, 'cat-sorties'],
+  [/^(7997|7941|5941)$/, 'cat-sport'],
+  [/^(5611|5621|5631|5641|5651|5655|5661|5691|5699|5311|5945|5200|5732|5734|5977|5994)$/, 'cat-boutique'],
+  [/^(5912|8011|8021|8031|8041|8042|8043|8049|8062|8099|7230|7298)$/, 'cat-soins'],
+  [/^(5251|5533|5531|7538|7542|5712|5719)$/, 'cat-utilitaire'],
+]
+export const categorieParMcc = (mcc?: string) => (mcc ? MCC.find(([r]) => r.test(mcc))?.[1] : undefined)

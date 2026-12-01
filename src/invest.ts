@@ -201,6 +201,12 @@ export async function appliquerInvest(groupes: NonNullable<import('./imports/typ
   let n = 0
   for (const g of groupes) {
     const env = await enveloppePour(g.enveloppe, g.banque)
+    // Date d'ouverture du PEA : la première opération connue (compte pour l'antériorité fiscale)
+    const premiere = g.ops.map((o) => o.date).sort()[0]
+    if (env.type === 'PEA' && premiere && (!env.ouverture || premiere < env.ouverture)) {
+      env.ouverture = premiere
+      await db.enveloppes.put({ ...env, updatedAt: Date.now() })
+    }
     const cles = clesInvest(g)
     for (let i = 0; i < g.ops.length; i++) {
       const o = g.ops[i]

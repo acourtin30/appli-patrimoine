@@ -67,6 +67,8 @@ export interface Operation extends Base {
   cle: string
   /** Opération Dime retrouvée sur un relevé bancaire : elle est cachée, l'opération bancaire la remplace */
   fusionneDans?: string
+  /** Code commerçant (paiement par carte) */
+  mcc?: string
 }
 
 export type GroupeBudget = 'entree' | 'fixe' | 'investissement' | 'variable'
