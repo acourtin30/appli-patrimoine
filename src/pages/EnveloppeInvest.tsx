@@ -2,10 +2,12 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { db, type Actif, type Transaction, type TypeTransaction } from '../db'
-import { bilanEnveloppe, dateFiscalePea, PLAFOND_PEA, tempsRestant, TYPES_ENVELOPPE, type Position } from '../invest'
+import { bilanEnveloppe, dateFiscalePea, PLAFOND_PEA, serieCours, serieEnveloppe, tempsRestant, TYPES_ENVELOPPE, type Position } from '../invest'
+import { GraphiquePerf } from '../components/GraphiquePerf'
+import { Courbe } from '../components/Courbe'
 import { dateCourte, dateLongue, euros, eurosCentimes, pourcent } from '../format'
 import { Montant, useMasque } from '../components/Montant'
-import { PanneauActif, PanneauEnveloppe, PanneauTransaction } from '../components/PanneauxInvest'
+import { PanneauActif, PanneauCours, PanneauEnveloppe, PanneauTransaction } from '../components/PanneauxInvest'
 import { PanneauImport } from '../components/PanneauImport'
 import { Carte, Jauge } from '../components/ui'
 import { IcImporter, IcRetour } from '../components/Icones'
@@ -21,9 +23,10 @@ export default function EnveloppeInvest() {
   const actifs = useLiveQuery(() => db.actifs.where('enveloppeId').equals(id).filter((a) => !a.deleted).toArray(), [id])
   const transactions = useLiveQuery(() => db.transactions.where('enveloppeId').equals(id).filter((t) => !t.deleted).toArray(), [id])
   const nb = useLiveQuery(() => db.enveloppes.count(), [])
-  const [panneau, setPanneau] = useState<{ type: 'transaction'; t?: Transaction; typeInitial?: TypeTransaction } | { type: 'actif'; a: Actif; p?: Position } | { type: 'modifier' } | { type: 'import' } | null>(null)
+  const [panneau, setPanneau] = useState<{ type: 'transaction'; t?: Transaction; typeInitial?: TypeTransaction } | { type: 'actif'; a: Actif; p?: Position } | { type: 'modifier' } | { type: 'import' } | { type: 'cours' } | null>(null)
 
   const bilan = useMemo(() => (env && actifs && transactions ? bilanEnveloppe(env, actifs, transactions) : null), [env, actifs, transactions])
+  const serie = useMemo(() => (env && actifs && transactions ? serieEnveloppe(env, actifs, transactions) : []), [env, actifs, transactions])
 
   if (env === undefined || !actifs || !transactions) return null
   if (!env || env.deleted || !bilan) {
@@ -89,6 +92,9 @@ export default function EnveloppeInvest() {
             <Montant valeur={bilan.plusValue} signe /> sur <Montant valeur={bilan.investi} /> investis
           </span>
         </div>
+        <div className="mt-1">
+          <GraphiquePerf points={serie} couleur={t.couleur} />
+        </div>
         <div className={`grid ${stats.length > 4 ? 'grid-cols-3' : 'grid-cols-2'} gap-2 mt-2`}>
           {stats.map(([l, v, cts]) => (
             <div key={l} className="rounded-2xl py-2.5 px-2 bg-black/20 text-center">
@@ -133,7 +139,11 @@ export default function EnveloppeInvest() {
       <div className="flex flex-col gap-2">
         <div className="flex items-end justify-between px-1">
           <h2 className="m-0 text-sm font-semibold text-doux">Positions</h2>
-          {coursAnciens && bilan.positions.length > 0 && <span className="text-[11px] text-ambre">Touche une ligne pour mettre son cours à jour</span>}
+          {bilan.positions.length > 0 && (
+            <button type="button" onClick={() => setPanneau({ type: 'cours' })} className={`text-[12px] font-semibold h-8 ${coursAnciens ? 'text-ambre' : 'text-doux'}`}>
+              Mettre à jour les cours
+            </button>
+          )}
         </div>
         {bilan.positions.length === 0 ? (
           <Carte>
@@ -159,6 +169,11 @@ export default function EnveloppeInvest() {
                     </span>
                   </span>
                 </span>
+                {!masque && serieCours(p.actif, transactions).length >= 2 && (
+                  <div className="w-full pointer-events-none">
+                    <Courbe points={serieCours(p.actif, transactions)} couleur={p.plusValue >= 0 ? '#5EEAD4' : '#F87171'} hauteur={40} libelle="Cours" forme="monotone" />
+                  </div>
+                )}
                 <span className="text-[11px] text-doux">
                   Cours {masque ? '••' : eurosCentimes(p.cours)} {p.coursSaisi && p.coursDate ? `au ${dateCourte(p.coursDate)}` : '(dernier ordre)'} · {Math.round(p.poids * 100)} % de l’enveloppe
                   {p.actif.cible != null ? ` · cible ${p.actif.cible} %` : ''}
@@ -241,6 +256,7 @@ export default function EnveloppeInvest() {
       {panneau?.type === 'actif' && <PanneauActif actif={panneau.a} position={panneau.p} onFermer={() => setPanneau(null)} />}
       {panneau?.type === 'modifier' && <PanneauEnveloppe enveloppe={env} nb={nb ?? 0} onFermer={() => setPanneau(null)} onSupprimee={() => naviguer('/investissements')} />}
       {panneau?.type === 'import' && <PanneauImport ouvert onFermer={() => setPanneau(null)} />}
+      {panneau?.type === 'cours' && <PanneauCours actifs={actifs} transactions={transactions} onFermer={() => setPanneau(null)} />}
     </div>
   )
 }

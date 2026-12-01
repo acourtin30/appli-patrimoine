@@ -1,4 +1,4 @@
-import { arrondi, db, enregistrerInstantane, nouvelId, type Actif, type Enveloppe, type Transaction, type TypeEnveloppe } from './db'
+import { arrondi, aujourdhui, db, enregistrerInstantane, nouvelId, type Actif, type Enveloppe, type Transaction, type TypeEnveloppe } from './db'
 import type { OperationInvestLue } from './imports/types'
 import { normaliser } from './categories'
 
@@ -49,6 +49,20 @@ export interface Bilan {
   nbOrdres: number
 }
 
+/** Dernier cours connu d'un actif à une date : cours saisis à la main ou prix des ordres, le plus récent gagne. */
+export function coursA(actif: Actif, tx: Transaction[], date = '9999-12-31'): { cours: number; date: string; saisi: boolean } | null {
+  const points: { cours: number; date: string; saisi: boolean }[] = []
+  for (const h of actif.historique ?? []) points.push({ ...h, saisi: true })
+  if (actif.cours != null && actif.coursDate) points.push({ cours: actif.cours, date: actif.coursDate, saisi: true })
+  for (const t of tx) {
+    if (t.deleted || t.actifId !== actif.id || !t.quantite || (t.type !== 'achat' && t.type !== 'vente')) continue
+    const c = t.cours ?? t.montant / t.quantite
+    if (c > 0) points.push({ cours: c, date: t.date, saisi: false })
+  }
+  const avant = points.filter((p) => p.date <= date).sort((a, b) => a.date.localeCompare(b.date) || Number(a.saisi) - Number(b.saisi))
+  return avant.length ? avant[avant.length - 1] : null
+}
+
 /** Calcule tout ce qu'il faut savoir d'une enveloppe, éventuellement à une date passée. */
 export function bilanEnveloppe(e: Enveloppe, tousActifs: Actif[], toutes: Transaction[], date?: string): Bilan {
   const tx = toutes.filter((t) => t.enveloppeId === e.id && !t.deleted && (!date || t.date <= date)).sort((a, b) => a.date.localeCompare(b.date) || a.updatedAt - b.updatedAt)
@@ -81,10 +95,10 @@ export function bilanEnveloppe(e: Enveloppe, tousActifs: Actif[], toutes: Transa
   for (const a of actifs) {
     const p = parActif.get(a.id)
     if (!p || p.q < 1e-9) continue
-    const saisi = a.cours != null && (!date || !a.coursDate || a.coursDate <= date)
-    const cours = saisi ? a.cours! : (p.dernierCours ?? 0)
+    const c = coursA(a, tx, date)
+    const cours = c?.cours ?? p.dernierCours ?? 0
     const valeur = p.q * cours
-    positions.push({ actif: a, quantite: p.q, cout: p.cout, pru: p.cout / p.q, cours, coursSaisi: saisi, coursDate: saisi ? a.coursDate : undefined, valeur, plusValue: valeur - p.cout, poids: 0 })
+    positions.push({ actif: a, quantite: p.q, cout: p.cout, pru: p.cout / p.q, cours, coursSaisi: !!c?.saisi, coursDate: c?.date, valeur, plusValue: valeur - p.cout, poids: 0 })
   }
   const valeurPositions = positions.reduce((s, p) => s + p.valeur, 0)
   positions.forEach((p) => (p.poids = valeurPositions ? p.valeur / valeurPositions : 0))
@@ -106,6 +120,60 @@ export function bilanEnveloppe(e: Enveloppe, tousActifs: Actif[], toutes: Transa
     positions,
     nbOrdres: tx.filter((t) => t.type === 'achat' || t.type === 'vente').length,
   } as Bilan
+}
+
+export interface PointPerf {
+  date: string
+  valeur: number
+  investi: number
+}
+
+/** Courbe d'une enveloppe : valeur et argent investi à chaque date où quelque chose est connu (ordre, versement, cours saisi). */
+export function serieEnveloppe(e: Enveloppe, actifs: Actif[], tx: Transaction[]): PointPerf[] {
+  const propres = tx.filter((t) => t.enveloppeId === e.id && !t.deleted)
+  if (!propres.length) return []
+  const dates = new Set(propres.map((t) => t.date))
+  for (const a of actifs) if (a.enveloppeId === e.id) for (const h of [...(a.historique ?? []), ...(a.coursDate ? [{ date: a.coursDate }] : [])]) dates.add(h.date)
+  const auj = aujourdhui()
+  dates.add(auj)
+  const debut = [...dates].sort()[0]
+  return [...dates]
+    .filter((d) => d >= debut && d <= auj)
+    .sort()
+    .map((d) => {
+      const b = bilanEnveloppe(e, actifs, tx, d)
+      return { date: d, valeur: b.valeur, investi: b.investi }
+    })
+}
+
+/** Toutes les enveloppes additionnées. */
+export function serieTotale(enveloppes: Enveloppe[], actifs: Actif[], tx: Transaction[]): PointPerf[] {
+  const series = enveloppes.filter((e) => !e.deleted).map((e) => serieEnveloppe(e, actifs, tx))
+  const dates = [...new Set(series.flat().map((p) => p.date))].sort()
+  return dates.map((date) => {
+    let valeur = 0
+    let investi = 0
+    for (const s of series) {
+      const avant = s.filter((p) => p.date <= date)
+      if (avant.length) {
+        valeur += avant[avant.length - 1].valeur
+        investi += avant[avant.length - 1].investi
+      }
+    }
+    return { date, valeur, investi }
+  })
+}
+
+/** Courbe du cours d'un actif (ordres + cours saisis). */
+export function serieCours(actif: Actif, tx: Transaction[]): { date: string; valeur: number }[] {
+  const dates = new Set<string>()
+  for (const h of actif.historique ?? []) dates.add(h.date)
+  if (actif.coursDate) dates.add(actif.coursDate)
+  for (const t of tx) if (t.actifId === actif.id && !t.deleted && t.quantite) dates.add(t.date)
+  return [...dates].sort().flatMap((d) => {
+    const c = coursA(actif, tx, d)
+    return c ? [{ date: d, valeur: c.cours }] : []
+  })
 }
 
 export const valeurEnveloppe = (e: Enveloppe, actifs: Actif[], tx: Transaction[], date?: string) => bilanEnveloppe(e, actifs, tx, date).valeur
@@ -156,8 +224,16 @@ export async function actifPour(enveloppeId: string, nom: string, isin?: string)
 export async function mettreAJourCours(actifId: string, cours: number, date: string) {
   const a = await db.actifs.get(actifId)
   if (!a) return
-  await db.actifs.put({ ...a, cours, coursDate: date, updatedAt: Date.now() })
+  // Le cours du jour remplace celui déjà saisi le même jour ; les autres restent dans l'historique de la courbe
+  const historique = [...(a.historique ?? []).filter((h) => h.date !== date), { date, cours }].sort((x, y) => x.date.localeCompare(y.date)).slice(-400)
+  await db.actifs.put({ ...a, cours, coursDate: date, historique, updatedAt: Date.now() })
   await enregistrerInstantane()
+}
+
+/** Met à jour le même titre partout où il est détenu (même ISIN ou même nom), ex. S&P 500 dans le PEA et le CTO. */
+export async function mettreAJourCoursPartout(actif: Actif, cours: number, date: string) {
+  const tous = (await db.actifs.toArray()).filter((a) => !a.deleted && (a.id === actif.id || (actif.isin && a.isin === actif.isin) || normaliser(a.nom) === normaliser(actif.nom)))
+  for (const a of tous) await mettreAJourCours(a.id, cours, date)
 }
 
 // ————— Import des relevés —————

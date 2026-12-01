@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { aujourdhui, db, nouvelId, type Actif, type Enveloppe, type Transaction, type TypeEnveloppe, type TypeTransaction } from '../db'
-import { actifPour, enregistrerTransaction, mettreAJourCours, supprimerTransaction, TYPES_ENVELOPPE, type Position } from '../invest'
+import { actifPour, coursA, enregistrerTransaction, mettreAJourCoursPartout, serieCours, supprimerTransaction, TYPES_ENVELOPPE, type Position } from '../invest'
+import { Courbe } from './Courbe'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { eurosCentimes, lireMontant } from '../format'
 import { Bouton, Champ, classeSaisie, Panneau } from './ui'
 
@@ -264,6 +266,8 @@ export function PanneauTransaction({
 // ————— Actif : cours actuel, nom, ISIN, part visée —————
 
 export function PanneauActif({ position, actif, onFermer }: { position?: Position; actif: Actif; onFermer: () => void }) {
+  const tx = useLiveQuery(() => db.transactions.where('actifId').equals(actif.id).toArray(), [actif.id])
+  const serie = tx ? serieCours(actif, tx) : []
   const [nom, setNom] = useState(actif.nom)
   const [isin, setIsin] = useState(actif.isin ?? '')
   const [cours, setCours] = useState(nombre(actif.cours ?? (position ? Math.round(position.cours * 1000) / 1000 : undefined)))
@@ -275,13 +279,35 @@ export function PanneauActif({ position, actif, onFermer }: { position?: Positio
     if (!a) return
     await db.actifs.put({ ...a, nom: nom.trim() || a.nom, isin: isin.trim().toUpperCase() || undefined, cible: cible.trim() ? lireMontant(cible) : undefined, updatedAt: Date.now() })
     const c = lireMontant(cours)
-    if (c > 0 && c !== actif.cours) await mettreAJourCours(actif.id, c, aujourdhui())
+    if (c > 0 && c !== actif.cours) await mettreAJourCoursPartout({ ...a, nom: nom.trim() || a.nom, isin: isin.trim().toUpperCase() || a.isin }, c, aujourdhui())
     onFermer()
   }
 
   return (
     <Panneau titre={actif.nom} ouvert onFermer={onFermer}>
       <form onSubmit={enregistrer} className="flex flex-col gap-4">
+        {position && (
+          <div className="grid grid-cols-3 gap-2 text-center">
+            {(
+              [
+                ['Valeur', eurosCentimes(position.valeur)],
+                ['PRU', eurosCentimes(position.pru)],
+                ['Plus-value', `${position.plusValue >= 0 ? '+' : '−'}${eurosCentimes(Math.abs(position.plusValue))}`],
+              ] as const
+            ).map(([l, v]) => (
+              <div key={l} className="bg-fond rounded-2xl py-2.5 px-1">
+                <div className={`font-titre font-semibold text-[14px] ${l === 'Plus-value' ? (position.plusValue >= 0 ? 'text-menthe' : 'text-rouge') : ''}`}>{v}</div>
+                <div className="text-[11px] text-doux">{l}</div>
+              </div>
+            ))}
+          </div>
+        )}
+        {serie.length >= 2 && (
+          <div className="bg-fond rounded-2xl p-3 flex flex-col gap-1">
+            <span className="text-xs text-doux">Évolution du cours (ordres et cours saisis)</span>
+            <Courbe points={serie} couleur="#38BDF8" hauteur={110} libelle="Cours" forme="monotone" />
+          </div>
+        )}
         <Champ libelle="Cours actuel (€)" aide={actif.coursDate ? `Dernière mise à jour le ${new Date(actif.coursDate).toLocaleDateString('fr-FR')}` : 'Regarde le cours sur ton appli de courtier et recopie-le ici.'}>
           <input className={`${classeSaisie} text-xl font-titre`} inputMode="decimal" value={cours} onChange={(e) => setCours(e.target.value)} autoFocus />
         </Champ>
@@ -297,6 +323,74 @@ export function PanneauActif({ position, actif, onFermer }: { position?: Positio
           </Champ>
         </div>
         <Bouton type="submit">Enregistrer</Bouton>
+      </form>
+    </Panneau>
+  )
+}
+
+// ————— Mise à jour de tous les cours d'un coup —————
+
+export function PanneauCours({ actifs, transactions, onFermer }: { actifs: Actif[]; transactions: Transaction[]; onFermer: () => void }) {
+  // Un même titre détenu dans plusieurs enveloppes (même ISIN) n'apparaît qu'une fois
+  const lignes = (() => {
+    const vus = new Map<string, Actif>()
+    for (const a of actifs) {
+      if (a.deleted) continue
+      const q = transactions.filter((t) => t.actifId === a.id && !t.deleted).reduce((s, t) => s + (t.type === 'achat' ? (t.quantite ?? 0) : t.type === 'vente' ? -(t.quantite ?? 0) : 0), 0)
+      if (q < 1e-9) continue
+      const cle = a.isin ?? a.nom.toUpperCase()
+      if (!vus.has(cle)) vus.set(cle, a)
+    }
+    return [...vus.values()].sort((x, y) => x.nom.localeCompare(y.nom))
+  })()
+  const [valeurs, setValeurs] = useState<Record<string, string>>(() =>
+    Object.fromEntries(lignes.map((a) => [a.id, nombre(coursA(a, transactions)?.cours != null ? Math.round(coursA(a, transactions)!.cours * 1000) / 1000 : undefined)])),
+  )
+  const [enCours, setEnCours] = useState(false)
+
+  const enregistrer = async (e: FormEvent) => {
+    e.preventDefault()
+    setEnCours(true)
+    const jour = aujourdhui()
+    for (const a of lignes) {
+      const c = lireMontant(valeurs[a.id] ?? '')
+      const avant = coursA(a, transactions)
+      if (c > 0 && (!avant || Math.abs(avant.cours - c) > 1e-9 || avant.date !== jour || !avant.saisi)) await mettreAJourCoursPartout(a, c, jour)
+    }
+    onFermer()
+  }
+
+  return (
+    <Panneau titre="Mettre à jour les cours" ouvert onFermer={onFermer}>
+      <form onSubmit={enregistrer} className="flex flex-col gap-3">
+        <p className="m-0 text-[13px] text-doux leading-relaxed">
+          Recopie le cours affiché dans ton appli de courtier. Chaque mise à jour ajoute un point aux courbes : une fois par semaine suffit pour bien suivre l’évolution.
+        </p>
+        {lignes.length === 0 ? (
+          <p className="m-0 text-sm text-doux">Aucune position pour l’instant.</p>
+        ) : (
+          lignes.map((a) => {
+            const avant = coursA(a, transactions)
+            return (
+              <label key={a.id} className="flex items-center gap-3">
+                <span className="flex-1 min-w-0 flex flex-col">
+                  <span className="text-[14px] truncate">{a.nom}</span>
+                  <span className="text-[11px] text-doux">{avant ? `${avant.saisi ? 'Saisi' : 'Dernier ordre'} le ${new Date(avant.date).toLocaleDateString('fr-FR')}` : ''}</span>
+                </span>
+                <input
+                  className={`${classeSaisie} !w-[120px] text-right font-titre`}
+                  inputMode="decimal"
+                  value={valeurs[a.id] ?? ''}
+                  onChange={(e) => setValeurs({ ...valeurs, [a.id]: e.target.value })}
+                  aria-label={`Cours de ${a.nom}`}
+                />
+              </label>
+            )
+          })
+        )}
+        <Bouton type="submit" disabled={enCours || lignes.length === 0}>
+          Enregistrer les cours
+        </Bouton>
       </form>
     </Panneau>
   )

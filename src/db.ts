@@ -111,6 +111,8 @@ export interface Actif extends Base {
   coursDate?: string
   /** Part visée dans l'enveloppe, en % (stratégie) */
   cible?: number
+  /** Cours saisis au fil du temps, pour tracer la courbe */
+  historique?: { date: string; cours: number }[]
 }
 
 export type TypeTransaction = 'depot' | 'retrait' | 'achat' | 'vente' | 'dividende' | 'frais'

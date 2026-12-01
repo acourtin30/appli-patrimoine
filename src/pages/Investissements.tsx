@@ -2,10 +2,12 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { db } from '../db'
-import { bilanEnveloppe, dateFiscalePea, TYPES_ENVELOPPE } from '../invest'
+import { bilanEnveloppe, dateFiscalePea, serieEnveloppe, serieTotale, TYPES_ENVELOPPE } from '../invest'
+import { GraphiquePerf } from '../components/GraphiquePerf'
+import { Courbe } from '../components/Courbe'
 import { dateLongue, pourcent } from '../format'
 import { Montant, useMasque } from '../components/Montant'
-import { PanneauEnveloppe } from '../components/PanneauxInvest'
+import { PanneauCours, PanneauEnveloppe } from '../components/PanneauxInvest'
 import { PanneauImport } from '../components/PanneauImport'
 import { Bouton, BoutonRond, Carte, Page } from '../components/ui'
 import { IcChevron, IcImporter, IcPlus } from '../components/Icones'
@@ -17,11 +19,16 @@ export default function Investissements() {
   const transactions = useLiveQuery(() => db.transactions.filter((t) => !t.deleted).toArray(), [])
   const [creation, setCreation] = useState(false)
   const [importer, setImporter] = useState(false)
+  const [cours, setCours] = useState(false)
 
   const bilans = useMemo(
-    () => (enveloppes && actifs && transactions ? [...enveloppes].sort((a, b) => a.ordre - b.ordre).map((e) => ({ e, b: bilanEnveloppe(e, actifs, transactions) })) : null),
+    () =>
+      enveloppes && actifs && transactions
+        ? [...enveloppes].sort((a, b) => a.ordre - b.ordre).map((e) => ({ e, b: bilanEnveloppe(e, actifs, transactions), serie: serieEnveloppe(e, actifs, transactions) }))
+        : null,
     [enveloppes, actifs, transactions],
   )
+  const totale = useMemo(() => (enveloppes && actifs && transactions ? serieTotale(enveloppes, actifs, transactions) : []), [enveloppes, actifs, transactions])
   if (!bilans) return null
 
   const total = bilans.reduce((a, x) => a + x.b.valeur, 0)
@@ -58,7 +65,16 @@ export default function Investissements() {
             </span>
           </div>
         )}
+        <div className="mt-2">
+          <GraphiquePerf points={totale} couleur="#38BDF8" />
+        </div>
       </section>
+
+      {bilans.length > 0 && (
+        <button type="button" onClick={() => setCours(true)} className="h-12 rounded-2xl bg-carte font-semibold text-[15px]">
+          Mettre à jour les cours
+        </button>
+      )}
 
       {bilans.length === 0 ? (
         <Carte className="flex flex-col gap-3 p-5">
@@ -74,7 +90,7 @@ export default function Investissements() {
           </Bouton>
         </Carte>
       ) : (
-        bilans.map(({ e, b }) => {
+        bilans.map(({ e, b, serie }) => {
           const t = TYPES_ENVELOPPE[e.type]
           const fiscal = e.type === 'PEA' && e.ouverture ? dateFiscalePea(e.ouverture) : null
           return (
@@ -101,6 +117,7 @@ export default function Investissements() {
                   </span>
                 )}
               </div>
+              {!masque && serie.length >= 2 && <Courbe points={serie.map((p) => ({ date: p.date, valeur: p.valeur }))} couleur={t.couleur} hauteur={56} libelle="Valeur" forme="monotone" />}
               <div className="grid grid-cols-3 gap-2 text-center">
                 {(
                   [
@@ -131,6 +148,7 @@ export default function Investissements() {
 
       {creation && <PanneauEnveloppe nb={bilans.length} onFermer={() => setCreation(false)} />}
       <PanneauImport ouvert={importer} onFermer={() => setImporter(false)} />
+      {cours && actifs && transactions && <PanneauCours actifs={actifs} transactions={transactions} onFermer={() => setCours(false)} />}
     </Page>
   )
 }
