@@ -7,6 +7,7 @@ import { dateCourte, pourcent } from '../format'
 import { Courbe } from '../components/Courbe'
 import { Repartition } from '../components/Repartition'
 import { suivre } from '../budget'
+import { emojiLivret } from '../epargne'
 import { Montant, useMasque } from '../components/Montant'
 import { BoutonRond } from '../components/ui'
 import {
@@ -21,6 +22,7 @@ import {
   IcOeil,
   IcOeilBarre,
   IcReglages,
+  IcSimulation,
 } from '../components/Icones'
 
 const PERIODES = [
@@ -70,8 +72,8 @@ export default function Accueil() {
 
   const parts = useMemo(() => {
     const vert = ['#5EEAD4', '#2DD4BF', '#99F6E4', '#14B8A6']
-    const p = (comptes ?? []).filter((c) => c.solde > 0).sort((a, b) => b.solde - a.solde).map((c, i) => ({ nom: c.nom, valeur: c.solde, couleur: vert[i % vert.length] }))
-    for (const { e, b } of invest ?? []) if (b.valeur > 0) p.push({ nom: e.nom, valeur: b.valeur, couleur: TYPES_ENVELOPPE[e.type].couleur })
+    const p: { nom: string; valeur: number; couleur: string; emoji?: string }[] = (comptes ?? []).filter((c) => c.solde > 0).sort((a, b) => b.solde - a.solde).map((c, i) => ({ nom: c.nom, valeur: c.solde, couleur: vert[i % vert.length], emoji: emojiLivret(c.nom) }))
+    for (const { e, b } of invest ?? []) if (b.valeur > 0) p.push({ nom: e.nom, valeur: b.valeur, couleur: TYPES_ENVELOPPE[e.type].couleur, emoji: TYPES_ENVELOPPE[e.type].emoji })
     return p
   }, [comptes, invest])
 
@@ -172,7 +174,7 @@ export default function Accueil() {
 
       {parts.length > 0 && <Repartition parts={parts} />}
 
-      <div className="grid grid-cols-2 min-[900px]:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 min-[900px]:grid-cols-3 gap-3">
         <Tuile vers="/epargne" fond="#10262B" couleur="#5EEAD4" doux="#A7C9C4" Icone={IcEpargne} libelle="Épargne">
           <span className="font-titre font-bold text-[22px]">
             <Montant valeur={totaux.livrets} />
@@ -206,19 +208,27 @@ export default function Accueil() {
         <Tuile vers="/objectifs" fond="#1F1A36" couleur="#A78BFA" doux="#C4B8E8" Icone={IcObjectifs} libelle="Objectifs">
           <span className="text-[13px] text-[#C4B8E8]">Bientôt</span>
         </Tuile>
+        <Tuile vers="/budget" fond="#2A1525" couleur="#F472B6" doux="#E3B5CC" Icone={IcCalendrier} libelle="Budget du mois">
+          {budget ? (
+            <span className="flex flex-col">
+              <span className="font-titre font-bold text-[22px]">
+                <Montant valeur={budget.totaux.marge} signe />
+              </span>
+              <span className="text-xs text-[#E3B5CC] truncate">
+                enveloppes <Montant valeur={budget.depenseVariables} /> / <Montant valeur={budget.totaux.variables} />
+              </span>
+            </span>
+          ) : (
+            <span className="text-[13px] text-[#E3B5CC]">Prépare ton mois</span>
+          )}
+        </Tuile>
+        <Tuile vers="/simulations" fond="#2B1D14" couleur="#FB923C" doux="#E2C1A6" Icone={IcSimulation} libelle="Simulations">
+          <span className="text-[13px] text-[#E2C1A6]">Bientôt</span>
+        </Tuile>
       </div>
 
       <Ligne vers="/depenses?importer=1" Icone={IcImporter} titre="Importer un relevé">
         PDF Banque Postale, Trade Republic ou export Dime
-      </Ligne>
-      <Ligne vers="/budget" Icone={IcCalendrier} titre="Budget du mois">
-        {budget ? (
-          <>
-            Reste prévu <Montant valeur={budget.totaux.marge} signe /> · enveloppes <Montant valeur={budget.depenseVariables} /> / <Montant valeur={budget.totaux.variables} />
-          </>
-        ) : (
-          'Prépare ton mois : entrées, charges fixes, enveloppes'
-        )}
       </Ligne>
     </div>
   )

@@ -20,8 +20,8 @@ React + Vite + TypeScript, Tailwind v4 (`@theme` dans `src/index.css`), Dexie + 
 
 | Onglet | Fichier | Contenu |
 | --- | --- | --- |
-| Accueil | `pages/Accueil.tsx` | Patrimoine net (livrets + investissements), courbe, camembert, tuiles, budget du mois |
-| Épargne | `pages/Epargne.tsx`, `pages/Livret.tsx` | Livrets, versements/retraits (+/−), courbe, mise à jour par relevé PDF |
+| Accueil | `pages/Accueil.tsx` | Patrimoine net (livrets + investissements), courbe, camembert (emojis), 6 tuiles : Épargne, Investissements, Dépenses, Objectifs, Budget du mois, Simulations |
+| Épargne | `pages/Epargne.tsx`, `pages/Livret.tsx`, `epargne.ts` | Livrets (emoji selon le nom : `emojiLivret`), versements/retraits (+/−), courbe, mise à jour par relevé PDF |
 | Investir | `pages/Investissements.tsx`, `pages/EnveloppeInvest.tsx` | Enveloppes PEA/CTO/AV/PER/Crypto, positions, PRU, plus-value, stratégie (cibles), courbes, cours saisis à la main |
 | Dépenses | `pages/Depenses.tsx` | Dépenses du quotidien (catégories de type `depense`) rangées par enveloppes, bouton + flottant (saisie rapide façon Dime) |
 | Budget | `pages/Budget.tsx`, `budget.ts` | Entrées fixes, charges fixes, épargne, enveloppes variables ; validité par mois (`debut`, `fin`, `exceptions`) avec choix « ce mois-ci / et les suivants / tous les mois » |
@@ -44,5 +44,7 @@ Le plus fiable : `npm run build && npx vite preview`, puis un script Playwright 
 ## Idées en attente
 
 - Page Objectifs (montant cible, date, simulateur d'intérêts composés sur 1 à 30 ans) : pour l'instant un écran « bientôt ».
+- Page Simulations (`/simulations`, tuile orange `#FB923C` à l'accueil) : écran « bientôt » pour l'instant (intérêts composés, rente, immo, cabinet).
+- Barre d'état iPhone : une bande fixe opaque (`App.tsx`) évite le flou d'iOS 26 en haut de l'écran.
 - Récupération automatique des cours de bourse (optionnelle, service gratuit à trouver).
 - Crédits et dettes dans le patrimoine net.

@@ -7,7 +7,8 @@ import { Montant } from '../components/Montant'
 import { Courbe } from '../components/Courbe'
 import { PanneauMouvement, type SensMouvement } from '../components/PanneauMouvement'
 import { Bouton, BoutonRond, Carte, Champ, classeSaisie, Jauge, Page, Panneau } from '../components/ui'
-import { IcEpargne, IcPlus } from '../components/Icones'
+import { IcPlus } from '../components/Icones'
+import { emojiLivret } from '../epargne'
 
 /** Plafonds réglementaires (stables). Les taux changent : ils restent à saisir. */
 export const MODELES_LIVRET = [
@@ -78,8 +79,8 @@ export default function Epargne() {
         tries.map((c) => (
           <Carte key={c.id} className="flex flex-col gap-3">
             <Link to={`/epargne/${c.id}`} className="flex items-center gap-3 no-underline text-texte">
-              <span className="w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0" style={{ background: 'rgba(94,234,212,0.14)', color: '#5EEAD4' }}>
-                <IcEpargne taille={20} />
+              <span className="w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0 text-[20px]" style={{ background: 'rgba(94,234,212,0.14)' }} aria-hidden="true">
+                {emojiLivret(c.nom)}
               </span>
               <span className="flex-1 min-w-0 flex flex-col">
                 <span className="text-[16px] font-semibold truncate">{c.nom}</span>

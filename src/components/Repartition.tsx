@@ -2,7 +2,7 @@ import { Cell, Pie, PieChart } from 'recharts'
 import { Montant, useMasque } from './Montant'
 
 /** Camembert de répartition du patrimoine (livrets en vert, enveloppes d'investissement à leur couleur), avec la légende. */
-export function Repartition({ parts }: { parts: { nom: string; valeur: number; couleur: string }[] }) {
+export function Repartition({ parts }: { parts: { nom: string; valeur: number; couleur: string; emoji?: string }[] }) {
   const { masque } = useMasque()
   const total = parts.reduce((a, p) => a + p.valeur, 0)
   if (!total) return null
@@ -28,8 +28,10 @@ export function Repartition({ parts }: { parts: { nom: string; valeur: number; c
         </div>
         <ul className="flex-1 min-w-0 m-0 p-0 list-none flex flex-col gap-2.5">
           {parts.map((p) => (
-            <li key={p.nom} className="flex items-center gap-2 text-[14px]">
-              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: p.couleur }} />
+            <li key={p.nom} className="flex items-center gap-1.5 text-[14px]">
+              <span className="w-5 shrink-0 flex items-center justify-center text-[15px] leading-none" aria-hidden="true">
+                {p.emoji ?? <span className="w-2.5 h-2.5 rounded-full" style={{ background: p.couleur }} />}
+              </span>
               <span className="flex-1 min-w-0 truncate">{p.nom}</span>
               <span className="text-xs text-doux">{masque ? '••' : `${Math.round((p.valeur / total) * 100)} %`}</span>
               <span className="font-titre font-semibold text-right whitespace-nowrap">

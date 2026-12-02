@@ -12,13 +12,15 @@ import Investissements from './pages/Investissements'
 import EnveloppeInvest from './pages/EnveloppeInvest'
 import { FournisseurAjoutRapide } from './components/AjoutRapide'
 import Reglages from './pages/Reglages'
-import { IcObjectifs } from './components/Icones'
+import { IcObjectifs, IcSimulation } from './components/Icones'
 
 export default function App() {
   return (
     <FournisseurMasque>
       <HashRouter>
         <FournisseurAjoutRapide>
+        {/* Bande opaque sous la barre d'état : sur iPhone (iOS 26), sans élément fixe en haut, le système floute le contenu qui passe sous l'heure. */}
+        <div aria-hidden="true" className="fixed top-0 inset-x-0 z-50 h-[env(safe-area-inset-top)] bg-fond pointer-events-none" />
         <div className="flex min-h-screen">
           <NavOrdi />
           <main className="flex-1 min-w-0">
@@ -41,6 +43,18 @@ export default function App() {
                       Icone={IcObjectifs}
                       etape="soirée 5"
                       texte="Tes objectifs avec leur progression, et un simulateur pour voir ce que donne ton épargne sur 1 à 30 ans."
+                    />
+                  }
+                />
+                <Route
+                  path="/simulations"
+                  element={
+                    <Bientot
+                      titre="Simulations"
+                      couleur="#FB923C"
+                      Icone={IcSimulation}
+                      etape="prochaine étape"
+                      texte="Simule tes projets : intérêts composés, rente à 45–50 ans, achat immobilier, installation du cabinet."
                     />
                   }
                 />
