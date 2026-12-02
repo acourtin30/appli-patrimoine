@@ -6,14 +6,14 @@ import { aujourdhui, db, nouvelId, type Categorie, type GroupeBudget, type Ligne
 import { euros, lireMontant } from '../format'
 import { Montant, useMasque } from '../components/Montant'
 import { GrilleCategories } from '../components/GrilleCategories'
-import { Bouton, Carte, Champ, classeSaisie, Jauge, Page, Panneau } from '../components/ui'
+import { Bouton, Champ, classeSaisie, Jauge, Page, Panneau } from '../components/ui'
 import { IcChevron, IcPlus, IcRetour } from '../components/Icones'
 
-export const GROUPES: Record<GroupeBudget, { titre: string; aide: string; couleur: string; vide: string }> = {
-  entree: { titre: 'Entrées fixes', aide: 'Salaire, aides, ce qui arrive chaque mois', couleur: '#5EEAD4', vide: 'Ajoute ton salaire, la CAF…' },
-  fixe: { titre: 'Charges fixes', aide: 'Loyer, abonnements, assurances', couleur: '#818CF8', vide: 'Ajoute ton loyer, ton forfait…' },
-  investissement: { titre: 'Épargne & investissements', aide: 'Ce que tu mets de côté chaque mois', couleur: '#38BDF8', vide: 'Ajoute ton versement PEA, livret…' },
-  variable: { titre: 'Dépenses variables', aide: 'Une enveloppe par catégorie : courses, essence…', couleur: '#FBBF24', vide: 'Crée tes enveloppes : courses, essence, sorties…' },
+export const GROUPES: Record<GroupeBudget, { titre: string; court: string; aide: string; couleur: string; fond: string; emoji: string; signe: '+' | '−'; vide: string }> = {
+  entree: { titre: 'Entrées fixes', court: 'Entrées', aide: 'Salaire, aides, ce qui arrive chaque mois', couleur: '#4ADE80', fond: '#0F2A1E', emoji: '💶', signe: '+', vide: 'Ajoute ton salaire, la CAF…' },
+  fixe: { titre: 'Charges fixes', court: 'Fixes', aide: 'Loyer, abonnements, assurances', couleur: '#FB7185', fond: '#2C1520', emoji: '🧾', signe: '−', vide: 'Ajoute ton loyer, ton forfait…' },
+  investissement: { titre: 'Épargne & investissements', court: 'Épargne', aide: 'Ce que tu mets de côté chaque mois', couleur: '#38BDF8', fond: '#0F2236', emoji: '📈', signe: '−', vide: 'Ajoute ton versement PEA, livret…' },
+  variable: { titre: 'Dépenses variables', court: 'Variables', aide: 'Une enveloppe par catégorie : courses, essence…', couleur: '#FBBF24', fond: '#2A2214', emoji: '🛒', signe: '−', vide: 'Crée tes enveloppes : courses, essence, sorties…' },
 }
 
 const libelleMois = (m: string) => {
@@ -65,22 +65,33 @@ export default function Budget() {
             <Montant valeur={suivi.totaux.marge} signe />
           </span>
         </div>
-        <div className="grid grid-cols-4 gap-1.5 text-center">
+        <BarreRepartition totaux={suivi.totaux} />
+        <div className="grid grid-cols-2 gap-2">
           {(
             [
-              ['Entrées', suivi.totaux.entrees, '#5EEAD4'],
-              ['Fixes', suivi.totaux.fixes, '#818CF8'],
-              ['Épargne', suivi.totaux.investissements, '#38BDF8'],
-              ['Variables', suivi.totaux.variables, '#FBBF24'],
+              ['entree', suivi.totaux.entrees],
+              ['fixe', suivi.totaux.fixes],
+              ['investissement', suivi.totaux.investissements],
+              ['variable', suivi.totaux.variables],
             ] as const
-          ).map(([l, v, c]) => (
-            <div key={l} className="bg-fond rounded-2xl py-2.5 px-1">
-              <div className="font-titre font-semibold text-[15px]" style={{ color: c }}>
-                {masque ? '••' : euros(v)}
+          ).map(([g, v]) => {
+            const G = GROUPES[g]
+            return (
+              <div key={g} className="rounded-2xl p-3 flex items-center gap-2.5 border" style={{ background: G.fond, borderColor: `${G.couleur}40` }}>
+                <span className="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center text-[17px]" style={{ background: `${G.couleur}26` }} aria-hidden="true">
+                  {G.emoji}
+                </span>
+                <span className="flex flex-col min-w-0">
+                  <span className="text-[11px] uppercase tracking-wide font-semibold" style={{ color: G.couleur }}>
+                    {G.court}
+                  </span>
+                  <span className="font-titre font-bold text-[17px] leading-tight whitespace-nowrap">
+                    {masque ? '••' : `${G.signe} ${euros(v)}`}
+                  </span>
+                </span>
               </div>
-              <div className="text-[11px] text-doux">{l}</div>
-            </div>
-          ))}
+            )
+          })}
         </div>
         {suivi.totaux.variables > 0 && (
           <div className="flex flex-col gap-1.5">
@@ -138,67 +149,106 @@ export default function Budget() {
   )
 }
 
+/** Où part l'argent qui rentre : charges fixes, épargne, variables, et ce qui reste (ou le dépassement). */
+function BarreRepartition({ totaux }: { totaux: { entrees: number; fixes: number; investissements: number; variables: number; marge: number } }) {
+  const { masque } = useMasque()
+  const base = Math.max(totaux.entrees, totaux.fixes + totaux.investissements + totaux.variables)
+  if (!base) return null
+  const morceaux = [
+    { cle: 'fixe', v: totaux.fixes, c: GROUPES.fixe.couleur },
+    { cle: 'investissement', v: totaux.investissements, c: GROUPES.investissement.couleur },
+    { cle: 'variable', v: totaux.variables, c: GROUPES.variable.couleur },
+    { cle: 'reste', v: Math.max(0, totaux.marge), c: GROUPES.entree.couleur },
+  ].filter((m) => m.v > 0)
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex h-3 rounded-full overflow-hidden gap-[3px] bg-fond" role="img" aria-label="Répartition des entrées du mois">
+        {morceaux.map((m) => (
+          <div key={m.cle} style={{ width: `${(m.v / base) * 100}%`, background: m.c, opacity: m.cle === 'reste' ? 0.55 : 1 }} />
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-doux">
+        {morceaux.map((m) => (
+          <span key={m.cle} className="flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full" style={{ background: m.c, opacity: m.cle === 'reste' ? 0.55 : 1 }} />
+            {m.cle === 'reste' ? 'Reste' : GROUPES[m.cle as GroupeBudget].court} {masque || !totaux.entrees ? '' : `${Math.round((m.v / totaux.entrees) * 100)} %`}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function Section({ groupe, total, onAjouter, grille, children }: { groupe: GroupeBudget; total: number; onAjouter: () => void; grille?: boolean; children: ReactNode[] }) {
   const g = GROUPES[groupe]
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-end justify-between px-1 gap-3">
-        <div className="flex flex-col">
-          <h2 className="m-0 text-[15px] font-semibold flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full" style={{ background: g.couleur }} />
-            {g.titre}
-          </h2>
-          <span className="text-xs text-doux">{g.aide}</span>
-        </div>
-        <span className="font-titre font-semibold text-[15px] whitespace-nowrap">
-          <Montant valeur={total} />
-          <span className="text-doux text-xs font-sans font-normal"> /mois</span>
-        </span>
+  const entete = (
+    <div className="flex items-center gap-3">
+      <span className="w-10 h-10 rounded-[14px] shrink-0 flex items-center justify-center text-[19px]" style={{ background: `${g.couleur}2E` }} aria-hidden="true">
+        {g.emoji}
+      </span>
+      <div className="flex-1 min-w-0 flex flex-col">
+        <h2 className="m-0 text-[16px] font-semibold" style={{ color: g.couleur }}>
+          {g.titre}
+        </h2>
+        <span className="text-xs text-doux truncate">{g.aide}</span>
       </div>
+      <span className="font-titre font-bold text-[17px] whitespace-nowrap" style={{ color: g.couleur }}>
+        <Montant valeur={groupe === 'entree' ? total : -total} signe />
+      </span>
+    </div>
+  )
+  const ajouter = (
+    <span className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ background: `${g.couleur}26`, color: g.couleur }}>
+      <IcPlus taille={16} />
+    </span>
+  )
+  return (
+    <section className="rounded-[28px] p-4 flex flex-col gap-3 border" style={{ background: g.fond, borderColor: `${g.couleur}33` }}>
+      {entete}
       {children.length === 0 ? (
-        <button type="button" onClick={onAjouter} className="bg-carte rounded-3xl p-4 text-left text-sm text-doux flex items-center gap-3">
-          <span className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background: `${g.couleur}22`, color: g.couleur }}>
-            <IcPlus taille={18} />
-          </span>
+        <button type="button" onClick={onAjouter} className="rounded-2xl p-3 text-left text-sm text-doux flex items-center gap-3 bg-black/20">
+          {ajouter}
           {g.vide}
         </button>
       ) : grille ? (
         <div className="grid grid-cols-2 min-[900px]:grid-cols-4 gap-2.5">
           {children}
-          <button type="button" onClick={onAjouter} className="rounded-3xl border border-dashed border-ligne min-h-[132px] flex flex-col items-center justify-center gap-1 text-doux text-sm">
+          <button type="button" onClick={onAjouter} className="rounded-3xl border border-dashed min-h-[132px] flex flex-col items-center justify-center gap-1.5 text-sm" style={{ borderColor: `${g.couleur}55`, color: g.couleur }}>
             <IcPlus taille={20} /> Enveloppe
           </button>
         </div>
       ) : (
-        <Carte className="!py-1">
+        <div className="rounded-2xl bg-black/25 px-3">
           {children}
-          <button type="button" onClick={onAjouter} className="w-full flex items-center gap-2 py-3 text-sm text-doux border-t border-ligne">
-            <IcPlus taille={16} /> Ajouter
+          <button type="button" onClick={onAjouter} className="w-full flex items-center gap-2 py-2.5 text-sm border-t border-white/5" style={{ color: g.couleur }}>
+            {ajouter} Ajouter
           </button>
-        </Carte>
+        </div>
       )}
-    </div>
+    </section>
   )
 }
 
-const EMOJI_GROUPE: Record<GroupeBudget, string> = { entree: '💶', fixe: '📄', investissement: '📈', variable: '🏷️' }
 
 function LigneFixe({ s, cat, derniere, mois, onClick }: { s: SuiviLigne; cat?: Categorie; derniere: boolean; mois?: string; onClick: () => void }) {
   const avenir = !s.passe && s.ligne.jour && s.ligne.jour >= new Date().getDate()
   const suivie = !!(s.ligne.motCle || s.ligne.categorieId)
   return (
-    <button type="button" onClick={onClick} className={`w-full flex items-center gap-3 py-3 text-left ${derniere ? '' : 'border-b border-ligne'}`}>
+    <button type="button" onClick={onClick} className={`w-full flex items-center gap-3 py-3 text-left ${derniere ? '' : 'border-b border-white/5'}`}>
       <span className="w-10 h-10 rounded-[14px] shrink-0 flex items-center justify-center text-[19px]" style={{ background: `${cat?.couleur ?? GROUPES[s.ligne.groupe].couleur}26` }} aria-hidden="true">
-        {cat?.emoji ?? EMOJI_GROUPE[s.ligne.groupe]}
+        {cat?.emoji ?? GROUPES[s.ligne.groupe].emoji}
       </span>
       <span className="flex-1 min-w-0 flex flex-col">
         <span className="text-[15px] truncate">{s.ligne.nom}</span>
         <span className="text-xs text-doux truncate">
-          {[jourTexte(s.ligne.jour), suivie ? (s.passe ? 'passé ✓' : avenir ? 'à venir' : 'pas encore vu') : null, mois && s.ligne.exceptions?.[mois] ? 'modifié ce mois-ci' : null].filter(Boolean).join(' · ') || 'Montant prévu'}
+          {[jourTexte(s.ligne.jour), suivie && !s.passe ? (avenir ? 'à venir' : 'pas encore vu') : null, mois && s.ligne.exceptions?.[mois] ? 'modifié ce mois-ci' : null].filter(Boolean).join(' · ') || 'Montant prévu'}
         </span>
       </span>
-      <span className={`font-titre font-semibold text-[15px] ${s.passe ? 'text-menthe' : ''}`}>
-        <Montant valeur={s.ligne.montant} />
+      <span className="flex flex-col items-end">
+        <span className="font-titre font-semibold text-[15px] whitespace-nowrap">
+          <Montant valeur={s.ligne.groupe === 'entree' ? s.ligne.montant : -s.ligne.montant} signe />
+        </span>
+        {s.passe && <span className="text-[11px] font-semibold" style={{ color: GROUPES[s.ligne.groupe].couleur }}>✓ passé</span>}
       </span>
     </button>
   )
@@ -208,7 +258,7 @@ export function Enveloppe({ s, cat, onClick }: { s: SuiviLigne; cat?: Categorie;
   const reste = s.ligne.montant - s.reel
   const couleur = cat?.couleur ?? '#FBBF24'
   return (
-    <button type="button" onClick={onClick} className="bg-carte rounded-3xl p-4 flex flex-col gap-1.5 text-left min-h-[132px]">
+    <button type="button" onClick={onClick} className="bg-carte rounded-3xl p-4 flex flex-col gap-1.5 text-left min-h-[132px] border" style={{ borderColor: `${couleur}33`, backgroundImage: `linear-gradient(160deg, ${couleur}1F, transparent 70%)` }}>
       <span className="flex items-center gap-2 text-[14px] font-semibold">
         <span aria-hidden="true">{emojiDe(cat)}</span>
         <span className="truncate">{cat?.nom ?? s.ligne.nom}</span>
