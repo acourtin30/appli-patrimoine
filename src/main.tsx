@@ -7,11 +7,13 @@ import '@fontsource/space-grotesk/500.css'
 import '@fontsource/space-grotesk/700.css'
 import './index.css'
 import App from './App.tsx'
-import { demanderStockagePersistant } from './db.ts'
+import { demanderStockagePersistant, enregistrerInstantane } from './db.ts'
 import { initialiserCategories } from './categories.ts'
 
 demanderStockagePersistant()
 initialiserCategories()
+// Recalcule la photo du jour : corrige l'accueil si un calcul a changé depuis la dernière ouverture
+enregistrerInstantane().catch(() => {})
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

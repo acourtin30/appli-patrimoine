@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Area, ComposedChart, Line, ResponsiveContainer, Tooltip, YAxis } from 'recharts'
+import { Area, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { dateCourte, euros, pourcent } from '../format'
 import type { PointPerf } from '../invest'
 import { useMasque } from './Montant'
@@ -49,13 +49,15 @@ export function GraphiquePerf({ points, couleur }: { points: PointPerf[]; couleu
       {vue.length >= 2 && (
         <div className="h-[150px] -mx-1" role="img" aria-label={`Valeur de ${euros(a.valeur)} à ${euros(b.valeur)}, investi ${euros(b.investi)}`}>
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={vue} margin={{ top: 8, right: 22, bottom: 4, left: 4 }}>
+            <ComposedChart data={vue.map((x) => ({ ...x, t: new Date(`${x.date}T12:00:00`).getTime() }))} margin={{ top: 8, right: 22, bottom: 4, left: 4 }}>
               <defs>
                 <linearGradient id="perf" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0" stopColor={couleur} stopOpacity={0.22} />
                   <stop offset="1" stopColor={couleur} stopOpacity={0} />
                 </linearGradient>
               </defs>
+              {/* Axe du temps réel : les points sont placés à leur date, pas à intervalles réguliers */}
+              <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} hide />
               <YAxis hide domain={[(min: number) => min * 0.98, (max: number) => max * 1.02]} />
               <Tooltip
                 cursor={{ stroke: '#334155' }}

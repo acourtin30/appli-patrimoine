@@ -33,6 +33,8 @@ React + Vite + TypeScript, Tailwind v4 (`@theme` dans `src/index.css`), Dexie + 
 
 Catégories (`categories.ts`) : types `depense` (quotidien), `fixe` (charges fixes), `revenu`, `transfert` (mis à part). Classement par mots-clés (le mot-clé doit commencer un mot ; le plus tôt dans le libellé gagne), puis code commerçant MCC, catégories par défaut à id fixe.
 
+Espèces d'une enveloppe (`bilanEnveloppe`) : suivies seulement s'il existe au moins un dépôt ou retrait et que `especesExternes` est faux. Sinon on suit l'investi (achats − ventes) : une enveloppe créée à la main sans dépôt ne doit jamais afficher une caisse négative. `Bilan.especesSuivies` pilote l'affichage (Dépôts/Liquidités vs Investi). Les courbes (`Courbe`, `GraphiquePerf`) ont un axe du temps réel (`XAxis` numérique sur la date).
+
 ## Imports (`src/imports/`)
 
 - `banquePostale.ts` : PDF Banque Postale (opérations du CCP, mouvements et soldes des livrets).

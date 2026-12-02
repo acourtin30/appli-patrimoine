@@ -39,6 +39,8 @@ export interface Bilan {
   dividendes: number
   frais: number
   liquidites: number
+  /** Faux quand les espèces ne sont pas suivies dans l'enveloppe (compte courant externe, ou aucun dépôt saisi) */
+  especesSuivies: boolean
   /** Argent mis de sa poche (net) */
   investi: number
   valeurPositions: number
@@ -65,7 +67,11 @@ export function coursA(actif: Actif, tx: Transaction[], date = '9999-12-31'): { 
 
 /** Calcule tout ce qu'il faut savoir d'une enveloppe, éventuellement à une date passée. */
 export function bilanEnveloppe(e: Enveloppe, tousActifs: Actif[], toutes: Transaction[], date?: string): Bilan {
-  const tx = toutes.filter((t) => t.enveloppeId === e.id && !t.deleted && (!date || t.date <= date)).sort((a, b) => a.date.localeCompare(b.date) || a.updatedAt - b.updatedAt)
+  const propres = toutes.filter((t) => t.enveloppeId === e.id && !t.deleted)
+  // Sans aucun dépôt ni retrait saisi, on ne peut pas suivre les espèces : on suit l'argent investi (achats − ventes),
+  // sinon chaque achat creuserait une « caisse » négative (cas d'une enveloppe crypto créée à la main).
+  const externe = !!e.especesExternes || !propres.some((t) => t.type === 'depot' || t.type === 'retrait')
+  const tx = propres.filter((t) => !date || t.date <= date).sort((a, b) => a.date.localeCompare(b.date) || a.updatedAt - b.updatedAt)
   const actifs = tousActifs.filter((a) => a.enveloppeId === e.id && !a.deleted)
   const b = { depots: 0, retraits: 0, achats: 0, ventes: 0, dividendes: 0, frais: 0 }
   const parActif = new Map<string, { q: number; cout: number; dernierCours?: number }>()
@@ -105,13 +111,14 @@ export function bilanEnveloppe(e: Enveloppe, tousActifs: Actif[], toutes: Transa
   positions.sort((x, y) => y.valeur - x.valeur)
   const fraisSeuls = tx.filter((t) => t.type === 'frais').reduce((s, t) => s + t.montant, 0)
   // Espèces externes : l'argent part du compte courant à l'achat et y revient à la vente ou au dividende.
-  const liquidites = e.especesExternes ? 0 : b.depots - b.retraits - b.achats + b.ventes + b.dividendes - fraisSeuls
-  const investi = e.especesExternes ? b.achats - b.ventes - b.dividendes + fraisSeuls : b.depots - b.retraits
+  const liquidites = externe ? 0 : b.depots - b.retraits - b.achats + b.ventes + b.dividendes - fraisSeuls
+  const investi = externe ? b.achats - b.ventes - b.dividendes + fraisSeuls : b.depots - b.retraits
   const valeur = valeurPositions + liquidites
   const plusValue = valeur - investi
   return {
     ...Object.fromEntries(Object.entries(b).map(([k, v]) => [k, arrondi(v)])),
     liquidites: arrondi(liquidites),
+    especesSuivies: !externe,
     investi: arrondi(investi),
     valeurPositions: arrondi(valeurPositions),
     valeur: arrondi(valeur),

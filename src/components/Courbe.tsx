@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { Area, AreaChart, ResponsiveContainer, Tooltip, YAxis } from 'recharts'
+import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { dateCourte, euros } from '../format'
 
 /** Courbe simple d'un montant dans le temps. */
@@ -22,14 +22,16 @@ export function Courbe({
     <div style={{ height: hauteur }} className="-mx-1" role="img" aria-label={`Courbe : ${libelle} de ${euros(points[0].valeur)} à ${euros(points[points.length - 1].valeur)}`}>
       <ResponsiveContainer width="100%" height="100%">
         {/* Marge à droite : le dernier point (aujourd'hui) n'est pas collé au bord. */}
-        <AreaChart data={points} margin={{ top: 8, right: 22, bottom: 4, left: 4 }}>
+        <AreaChart data={points.map((x) => ({ ...x, t: new Date(`${x.date}T12:00:00`).getTime() }))} margin={{ top: 8, right: 22, bottom: 4, left: 4 }}>
           <defs>
             <linearGradient id={`d${id}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor={couleur} stopOpacity={0.25} />
               <stop offset="1" stopColor={couleur} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <YAxis hide domain={[(min: number) => min - (Math.abs(min) * 0.02 + 1), (max: number) => max + (Math.abs(max) * 0.02 + 1)]} />
+          {/* Axe du temps réel : les points sont placés à leur date, pas à intervalles réguliers */}
+              <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} hide />
+              <YAxis hide domain={[(min: number) => min - (Math.abs(min) * 0.02 + 1), (max: number) => max + (Math.abs(max) * 0.02 + 1)]} />
           <Tooltip
             cursor={{ stroke: '#1E293B' }}
             contentStyle={{ background: '#0B1120', border: '1px solid #1E293B', borderRadius: 12, fontSize: 13 }}

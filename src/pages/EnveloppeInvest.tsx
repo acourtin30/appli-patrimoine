@@ -63,7 +63,7 @@ export default function EnveloppeInvest() {
         ['Ventes', bilan.ventes],
         ['Frais', bilan.frais, true],
       ]
-    : env.especesExternes
+    : !bilan.especesSuivies
     ? [
         ['Achats', bilan.achats],
         ['Ventes', bilan.ventes],
@@ -160,8 +160,8 @@ export default function EnveloppeInvest() {
         <button type="button" onClick={() => setPanneau({ type: 'transaction', typeInitial: 'achat' })} className="h-12 rounded-2xl font-semibold text-[15px]" style={{ background: `${t.couleur}26`, color: t.couleur }}>
           + Achat
         </button>
-        <button type="button" onClick={() => setPanneau({ type: 'transaction', typeInitial: env.especesExternes ? 'vente' : 'depot' })} className="h-12 rounded-2xl bg-carte font-semibold text-[15px]">
-          {env.especesExternes ? 'Vente' : '+ Dépôt'}
+        <button type="button" onClick={() => setPanneau({ type: 'transaction', typeInitial: !bilan.especesSuivies ? 'vente' : 'depot' })} className="h-12 rounded-2xl bg-carte font-semibold text-[15px]">
+          {!bilan.especesSuivies ? 'Vente' : '+ Dépôt'}
         </button>
         <button type="button" onClick={() => setPanneau({ type: 'import' })} className="h-12 rounded-2xl bg-carte font-semibold text-[15px] flex items-center justify-center gap-1.5">
           <IcImporter taille={17} /> {crypto ? 'Importer' : 'PDF'}

@@ -121,7 +121,7 @@ export default function Investissements() {
               <div className="grid grid-cols-3 gap-2 text-center">
                 {(
                   [
-                    [e.especesExternes ? 'Investi' : 'Dépôts', e.especesExternes ? b.investi : b.depots],
+                    [!b.especesSuivies ? 'Investi' : 'Dépôts', !b.especesSuivies ? b.investi : b.depots],
                     ['Achats', b.achats],
                     ['Frais', b.frais],
                   ] as const
