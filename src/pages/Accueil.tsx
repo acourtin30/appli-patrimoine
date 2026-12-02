@@ -7,7 +7,7 @@ import { dateCourte, pourcent } from '../format'
 import { Courbe } from '../components/Courbe'
 import { Repartition } from '../components/Repartition'
 import { suivre } from '../budget'
-import { emojiLivret } from '../epargne'
+import { couleursComptes, emojiCompte, estEpargne } from '../epargne'
 import { Montant, useMasque } from '../components/Montant'
 import { BoutonRond } from '../components/ui'
 import {
@@ -38,7 +38,7 @@ export default function Accueil() {
   const { masque, basculer } = useMasque()
   const [periode, setPeriode] = useState<(typeof PERIODES)[number]['cle']>('1A')
 
-  const comptes = useLiveQuery(() => db.comptes.filter((c) => !c.deleted && c.type === 'livret').toArray(), [])
+  const comptes = useLiveQuery(() => db.comptes.filter(estEpargne).toArray(), [])
   const depensesMois = useLiveQuery(async () => {
     const mois = aujourdhui().slice(0, 7)
     const transferts = new Set((await db.categories.filter((c) => c.type !== 'depense').toArray()).map((c) => c.id))
@@ -71,8 +71,8 @@ export default function Accueil() {
   }, [comptes, invest])
 
   const parts = useMemo(() => {
-    const vert = ['#5EEAD4', '#2DD4BF', '#99F6E4', '#14B8A6']
-    const p: { nom: string; valeur: number; couleur: string; emoji?: string }[] = (comptes ?? []).filter((c) => c.solde > 0).sort((a, b) => b.solde - a.solde).map((c, i) => ({ nom: c.nom, valeur: c.solde, couleur: vert[i % vert.length], emoji: emojiLivret(c.nom) }))
+    const couleurs = couleursComptes(comptes ?? [])
+    const p: { nom: string; valeur: number; couleur: string; emoji?: string }[] = (comptes ?? []).filter((c) => c.solde > 0).sort((a, b) => b.solde - a.solde).map((c) => ({ nom: c.nom, valeur: c.solde, couleur: couleurs.get(c.id)!, emoji: emojiCompte(c) }))
     for (const { e, b } of invest ?? []) if (b.valeur > 0) p.push({ nom: e.nom, valeur: b.valeur, couleur: TYPES_ENVELOPPE[e.type].couleur, emoji: TYPES_ENVELOPPE[e.type].emoji })
     return p
   }, [comptes, invest])
@@ -144,7 +144,7 @@ export default function Accueil() {
             </>
           ) : (
             <span className="text-[13px] text-doux">
-              {comptes.length ? 'La courbe se remplira au fil de tes mises à jour.' : 'Ajoute tes livrets ou importe un relevé pour commencer.'}
+              {comptes.length ? 'La courbe se remplira au fil de tes mises à jour.' : 'Ajoute tes comptes d’épargne ou importe un relevé pour commencer.'}
             </span>
           )}
         </div>

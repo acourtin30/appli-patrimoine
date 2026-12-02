@@ -9,7 +9,7 @@ export interface Base {
   deleted?: boolean
 }
 
-export type TypeCompte = 'courant' | 'livret'
+export type TypeCompte = 'courant' | 'livret' | 'plateforme'
 
 export interface Compte extends Base {
   type: TypeCompte
@@ -21,6 +21,10 @@ export interface Compte extends Base {
   taux?: number
   /** Plafond de versement en €, pour les livrets */
   plafond?: number
+  /** Couleur choisie (sinon attribuée automatiquement, voir couleursComptes) */
+  couleur?: string
+  /** Emoji choisi (sinon déduit du nom, voir emojiCompte) */
+  emoji?: string
 }
 
 export type TypeMouvement = 'versement' | 'retrait' | 'interets' | 'releve'
@@ -302,7 +306,8 @@ export const CLASSES = { livret: 'Épargne', invest: 'Investissements' } as cons
 /** Patrimoine à une date : chaque livret est rejoué jusqu'à cette date, chaque enveloppe valorisée à cette date. */
 export async function enregistrerInstantane(date = aujourdhui()) {
   const { valeurEnveloppe } = await import('./invest')
-  const livrets = (await db.comptes.toArray()).filter((c) => !c.deleted && c.type === 'livret')
+  const { estEpargne } = await import('./epargne')
+  const livrets = (await db.comptes.toArray()).filter(estEpargne)
   const mouvements = await db.mouvements.toArray()
   let epargne = 0
   for (const l of livrets) {
