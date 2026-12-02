@@ -205,9 +205,6 @@ export default function Accueil() {
             <span className="text-[13px] text-[#D6C59E]">Importe un relevé</span>
           )}
         </Tuile>
-        <Tuile vers="/objectifs" fond="#1F1A36" couleur="#A78BFA" doux="#C4B8E8" Icone={IcObjectifs} libelle="Objectifs">
-          <span className="text-[13px] text-[#C4B8E8]">Bientôt</span>
-        </Tuile>
         <Tuile vers="/budget" fond="#2A1525" couleur="#F472B6" doux="#E3B5CC" Icone={IcCalendrier} libelle="Budget du mois">
           {budget ? (
             <span className="flex flex-col">
@@ -221,6 +218,9 @@ export default function Accueil() {
           ) : (
             <span className="text-[13px] text-[#E3B5CC]">Prépare ton mois</span>
           )}
+        </Tuile>
+        <Tuile vers="/objectifs" fond="#1F1A36" couleur="#A78BFA" doux="#C4B8E8" Icone={IcObjectifs} libelle="Objectifs">
+          <span className="text-[13px] text-[#C4B8E8]">Bientôt</span>
         </Tuile>
         <Tuile vers="/simulations" fond="#2B1D14" couleur="#FB923C" doux="#E2C1A6" Icone={IcSimulation} libelle="Simulations">
           <span className="text-[13px] text-[#E2C1A6]">Bientôt</span>

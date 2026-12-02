@@ -47,6 +47,30 @@ body {
   padding-top: max(20px, env(safe-area-inset-top));
 }
 
+/* iPhone, appli installée (iOS 26) : le système floute toute la zone sous l'heure, un peu au-delà de la barre d'état.
+   On couvre cette zone d'une bande opaque (rien de lisible n'y passe) et on démarre le contenu en dessous. */
+.bande-haut {
+  display: none;
+}
+
+@media (display-mode: standalone) and (max-width: 899px) {
+  .bande-haut {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 50;
+    height: calc(env(safe-area-inset-top) + 40px);
+    background: linear-gradient(to bottom, var(--color-fond) calc(100% - 10px), transparent);
+    pointer-events: none;
+  }
+
+  .pt-app {
+    padding-top: calc(env(safe-area-inset-top) + 44px);
+  }
+}
+
 .pb-safe {
   padding-bottom: max(12px, env(safe-area-inset-bottom));
 }

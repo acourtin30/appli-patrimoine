@@ -19,12 +19,12 @@ export default function App() {
     <FournisseurMasque>
       <HashRouter>
         <FournisseurAjoutRapide>
-        {/* Bande opaque sous la barre d'état : sur iPhone (iOS 26), sans élément fixe en haut, le système floute le contenu qui passe sous l'heure. */}
-        <div aria-hidden="true" className="fixed top-0 inset-x-0 z-50 h-[env(safe-area-inset-top)] bg-fond pointer-events-none" />
+        {/* Bande opaque sous la barre d'état (voir .bande-haut dans index.css) : évite le flou d'iOS 26 en haut de l'écran. */}
+        <div aria-hidden="true" className="bande-haut" />
         <div className="flex min-h-screen">
           <NavOrdi />
           <main className="flex-1 min-w-0">
-            <div className="max-w-[1100px] mx-auto px-5 pt-safe pb-32 min-[900px]:px-10 min-[900px]:pt-8 min-[900px]:pb-12">
+            <div className="max-w-[1100px] mx-auto px-5 pt-safe pt-app pb-32 min-[900px]:px-10 min-[900px]:pt-8 min-[900px]:pb-12">
               <Routes>
                 <Route path="/" element={<Accueil />} />
                 <Route path="/epargne" element={<Epargne />} />
