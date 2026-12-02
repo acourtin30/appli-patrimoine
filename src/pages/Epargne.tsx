@@ -52,6 +52,21 @@ const MODELES: Record<TypeCompte, { nom: string; plafond?: number }[]> = {
   ],
 };
 
+/** Premier emoji d'un texte (gère les emojis composés : drapeaux, familles, tons de peau…). */
+function premierEmoji(texte: string): string | undefined {
+  const seg =
+    typeof Intl !== "undefined" && "Segmenter" in Intl
+      ? [
+          ...new Intl.Segmenter("fr", { granularity: "grapheme" }).segment(
+            texte,
+          ),
+        ].map((x) => x.segment)
+      : [...texte];
+  return seg.find((g) =>
+    /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g),
+  );
+}
+
 const EMOJIS = [
   "💶",
   "🤝",
@@ -447,7 +462,20 @@ export function PanneauLivret({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-[13px] text-doux">Emoji</span>
+          <span className="text-[13px] text-doux">
+            Emoji{emoji && !EMOJIS.includes(emoji) ? ` : ${emoji}` : ""}
+          </span>
+          <input
+            className={classeSaisie}
+            value=""
+            onChange={(e) => {
+              const x = premierEmoji(e.target.value);
+              if (x) setEmoji(x);
+            }}
+            placeholder="Tape n’importe quel emoji (clavier 😀)…"
+            aria-label="Emoji personnalisé"
+            enterKeyHint="done"
+          />
           <div
             className="grid grid-cols-8 gap-1.5"
             role="group"
