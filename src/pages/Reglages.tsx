@@ -5,6 +5,8 @@ import { db, ecrireReglage } from '../db'
 import { dateLongue } from '../format'
 import { Bouton, Carte, Champ, classeSaisie, Page, Panneau } from '../components/ui'
 import { IcExporter, IcImporter } from '../components/Icones'
+import { SaisieCode } from '../components/SaisieCode'
+import { aUnCode, definirCode, ecrireOptionMontants, ecrireOptionOuverture, longueurCode, optionMontants, optionOuverture, retirerCode, verifierCode } from '../code'
 
 export default function Reglages() {
   const prenom = useLiveQuery(() => db.reglages.get('prenom'), [])
@@ -82,6 +84,8 @@ export default function Reglages() {
         <input ref={champFichier} type="file" accept="application/json,.json" className="hidden" onChange={(e) => choisirFichier(e.target.files?.[0])} />
         {message && <p className={`m-0 text-sm ${message.ok ? 'text-menthe' : 'text-rouge'}`} role="status">{message.texte}</p>}
       </Carte>
+
+      <CarteSecurite />
 
       <Carte className="flex flex-col gap-1.5">
         <h2 className="m-0 font-titre font-bold text-lg">Stockage</h2>
@@ -179,6 +183,152 @@ function PanneauImport({
           </Bouton>
         )}
       </div>
+    </Panneau>
+  )
+}
+
+// ————— Sécurité : code de verrouillage —————
+
+type ActionCode = { type: 'definir' } | { type: 'changer' } | { type: 'retirer' } | { type: 'option'; cle: 'ouverture' | 'montants' }
+
+function Interrupteur({ actif, libelle, aide, onClick }: { actif: boolean; libelle: string; aide: string; onClick: () => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={actif} onClick={onClick} className="flex items-center gap-3 text-left py-1">
+      <span className="flex-1 flex flex-col">
+        <span className="text-[15px]">{libelle}</span>
+        <span className="text-xs text-doux">{aide}</span>
+      </span>
+      <span className={`w-12 h-7 rounded-full p-0.5 transition-colors shrink-0 ${actif ? 'bg-menthe' : 'bg-ligne'}`}>
+        <span className={`block w-6 h-6 rounded-full bg-white transition-transform ${actif ? 'translate-x-5' : ''}`} />
+      </span>
+    </button>
+  )
+}
+
+function CarteSecurite() {
+  const [version, setVersion] = useState(0)
+  const [action, setAction] = useState<ActionCode | null>(null)
+  void version
+  const code = aUnCode()
+  const maj = () => setVersion((v) => v + 1)
+
+  return (
+    <Carte className="flex flex-col gap-3">
+      <div>
+        <h2 className="m-0 font-titre font-bold text-lg">Sécurité</h2>
+        <p className="m-0 mt-1 text-[13px] text-doux leading-relaxed">
+          {code
+            ? 'Un code protège l’appli sur cet appareil. Il n’est jamais envoyé ni inclus dans les sauvegardes.'
+            : 'Ajoute un code à 4 ou 6 chiffres pour ouvrir l’appli, ou pour afficher les montants masqués.'}
+        </p>
+      </div>
+      {code ? (
+        <>
+          <Interrupteur actif={optionOuverture()} libelle="Code à l’ouverture" aide="Redemandé après 30 s hors de l’appli" onClick={() => (optionOuverture() ? setAction({ type: 'option', cle: 'ouverture' }) : (ecrireOptionOuverture(true), maj()))} />
+          <Interrupteur actif={optionMontants()} libelle="Code pour afficher les montants" aide="L’appli s’ouvre montants masqués (👁️ sur l’accueil)" onClick={() => (optionMontants() ? setAction({ type: 'option', cle: 'montants' }) : (ecrireOptionMontants(true), maj()))} />
+          <div className="grid grid-cols-2 gap-2">
+            <Bouton variante="secondaire" onClick={() => setAction({ type: 'changer' })}>
+              Changer le code
+            </Bouton>
+            <Bouton variante="danger" onClick={() => setAction({ type: 'retirer' })}>
+              Retirer
+            </Bouton>
+          </div>
+        </>
+      ) : (
+        <Bouton onClick={() => setAction({ type: 'definir' })}>Définir un code</Bouton>
+      )}
+      {action && (
+        <PanneauCode
+          action={action}
+          onFermer={() => setAction(null)}
+          onTermine={() => {
+            setAction(null)
+            maj()
+          }}
+        />
+      )}
+    </Carte>
+  )
+}
+
+function PanneauCode({ action, onFermer, onTermine }: { action: ActionCode; onFermer: () => void; onTermine: () => void }) {
+  // Étapes : vérifier le code actuel (sauf à la création), puis (création / changement) saisir et confirmer le nouveau.
+  const creation = action.type === 'definir' || action.type === 'changer'
+  const [etape, setEtape] = useState<'longueur' | 'actuel' | 'nouveau' | 'confirmer'>(action.type === 'definir' ? 'longueur' : 'actuel')
+  const [longueur, setLongueur] = useState(action.type === 'changer' ? longueurCode() : 4)
+  const [premier, setPremier] = useState('')
+
+  const titre = { definir: 'Définir un code', changer: 'Changer le code', retirer: 'Retirer le code', option: 'Désactiver cette protection' }[action.type]
+
+  const appliquerOption = () => {
+    if (action.type === 'retirer') retirerCode()
+    else if (action.type === 'option') (action.cle === 'ouverture' ? ecrireOptionOuverture : ecrireOptionMontants)(false)
+    onTermine()
+  }
+
+  return (
+    <Panneau titre={titre} ouvert onFermer={onFermer}>
+      {etape === 'longueur' && (
+        <div className="flex flex-col gap-4">
+          <p className="m-0 text-[13px] text-doux leading-relaxed">
+            Choisis la longueur du code. Si tu l’oublies, la seule issue est de supprimer l’appli de l’écran d’accueil, ce qui efface toutes les données : pense à faire une sauvegarde (Exporter) avant.
+          </p>
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-fond" role="group" aria-label="Longueur du code">
+            {[4, 6].map((n) => (
+              <button key={n} type="button" aria-pressed={longueur === n} onClick={() => setLongueur(n)} className={`h-11 rounded-xl text-[14px] font-semibold ${longueur === n ? 'bg-carte text-texte' : 'text-doux'}`}>
+                {n} chiffres
+              </button>
+            ))}
+          </div>
+          <Bouton onClick={() => setEtape('nouveau')}>Continuer</Bouton>
+        </div>
+      )}
+      {etape === 'actuel' && (
+        <SaisieCode
+          titre="Code actuel"
+          longueur={longueurCode()}
+          onCode={async (c) => {
+            const r = await verifierCode(c)
+            if (!r.ok) return { erreur: 'Code incorrect', attente: r.attente }
+            if (creation) setEtape(action.type === 'changer' ? 'longueur' : 'nouveau')
+            else appliquerOption()
+            return null
+          }}
+        />
+      )}
+      {etape === 'nouveau' && (
+        <SaisieCode
+          key="nouveau"
+          titre="Nouveau code"
+          aide={`${longueur} chiffres`}
+          longueur={longueur}
+          onCode={async (c) => {
+            setPremier(c)
+            setEtape('confirmer')
+            return null
+          }}
+        />
+      )}
+      {etape === 'confirmer' && (
+        <SaisieCode
+          key="confirmer"
+          titre="Confirme le code"
+          aide="Saisis-le une seconde fois."
+          longueur={longueur}
+          onCode={async (c) => {
+            if (c !== premier) {
+              setPremier('')
+              setTimeout(() => setEtape('nouveau'), 600)
+              return { erreur: 'Les deux codes sont différents' }
+            }
+            await definirCode(c)
+            if (action.type === 'definir') ecrireOptionOuverture(true)
+            onTermine()
+            return null
+          }}
+        />
+      )}
     </Panneau>
   )
 }

@@ -13,9 +13,11 @@ import EnveloppeInvest from './pages/EnveloppeInvest'
 import { FournisseurAjoutRapide } from './components/AjoutRapide'
 import Reglages from './pages/Reglages'
 import { IcObjectifs, IcSimulation } from './components/Icones'
+import { Verrou } from './components/Verrou'
 
 export default function App() {
   return (
+    <Verrou>
     <FournisseurMasque>
       <HashRouter>
         <FournisseurAjoutRapide>
@@ -68,5 +70,6 @@ export default function App() {
         </FournisseurAjoutRapide>
       </HashRouter>
     </FournisseurMasque>
+    </Verrou>
   )
 }

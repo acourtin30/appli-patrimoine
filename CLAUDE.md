@@ -12,6 +12,10 @@ En ligne : https://acourtin30.github.io/appli-patrimoine/ — chaque `git push` 
 - Toute modification de schéma : nouvelle `version()` Dexie dans `src/db.ts`, et ajouter la table à `TABLES_SYNCHRO` si elle doit être sauvegardée.
 - Chaque élément synchronisé a `id`, `updatedAt`, `deleted?` (suppression douce) : la fusion des sauvegardes garde la version la plus récente.
 
+## Code de verrouillage
+
+Verrou d'écran, pas un chiffrement. Empreinte PBKDF2 + sel dans `localStorage` (clés `patrimoine-code*`), donc jamais dans les sauvegardes JSON. Deux options indépendantes : code à l'ouverture (`Verrou`, redemandé après 30 s hors de l'appli, rien n'est rendu tant que c'est verrouillé) et code pour afficher les montants (l'appli s'ouvre masquée, `FournisseurMasque`). Pause croissante après 5 erreurs. Désactiver ou changer exige le code actuel. Code oublié = supprimer l'appli (données perdues sans sauvegarde).
+
 ## Stack
 
 React + Vite + TypeScript, Tailwind v4 (`@theme` dans `src/index.css`), Dexie + dexie-react-hooks, Recharts, vite-plugin-pwa, pdfjs-dist (chargé à la demande), HashRouter. `npm run build` vérifie les types.
@@ -25,7 +29,7 @@ React + Vite + TypeScript, Tailwind v4 (`@theme` dans `src/index.css`), Dexie + 
 | Investir | `pages/Investissements.tsx`, `pages/EnveloppeInvest.tsx` | Enveloppes PEA/CTO/AV/PER/Crypto, positions, PRU, plus-value, stratégie (cibles), courbes, cours saisis à la main |
 | Dépenses | `pages/Depenses.tsx` | Dépenses du quotidien (catégories de type `depense`) rangées par enveloppes, bouton + flottant (saisie rapide façon Dime) |
 | Budget | `pages/Budget.tsx`, `budget.ts` | Entrées fixes, charges fixes, épargne, enveloppes variables ; validité par mois (`debut`, `fin`, `exceptions`) avec choix « ce mois-ci / et les suivants / tous les mois ». Chaque groupe a sa couleur, son fond teinté et son emoji (`GROUPES`) : entrées vert `#4ADE80` (+), fixes rose `#FB7185`, épargne bleu `#38BDF8`, variables ambre `#FBBF24` (−) ; barre de répartition des entrées en haut |
-| Réglages | `pages/Reglages.tsx`, `backup.ts` | Prénom, export/import JSON (fusion ou remplacement) |
+| Réglages | `pages/Reglages.tsx`, `backup.ts`, `code.ts`, `components/Verrou.tsx`, `components/SaisieCode.tsx` | Prénom, export/import JSON (fusion ou remplacement), carte Sécurité : code à 4 ou 6 chiffres (voir ci-dessous) |
 
 Catégories (`categories.ts`) : types `depense` (quotidien), `fixe` (charges fixes), `revenu`, `transfert` (mis à part). Classement par mots-clés (le mot-clé doit commencer un mot ; le plus tôt dans le libellé gagne), puis code commerçant MCC, catégories par défaut à id fixe.
 
