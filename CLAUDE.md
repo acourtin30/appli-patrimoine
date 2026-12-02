@@ -1,0 +1,48 @@
+# Notes pour reprendre le projet
+
+Appli personnelle de patrimoine et de budget (type Finary) d'Alexandre. Usage perso, non commercial.
+En ligne : https://acourtin30.github.io/appli-patrimoine/ — chaque `git push` sur `main` redéploie (GitHub Actions › Pages).
+
+## Règles
+
+- **Données 100 % locales** : IndexedDB via Dexie, aucun serveur, aucune API bancaire. Ne jamais committer de vraies données (`.csv`, `.pdf`, `patrimoine-*.json` sont dans `.gitignore`).
+- Téléphone d'abord (iPhone, PWA installée depuis Safari), puis ordi (≥ 900 px : menu latéral).
+- Interface en français, montants en euros, code et noms de variables en français.
+- Direction artistique sombre : fond `#0B1120`, cartes `#131B2E`, bordures `#1E293B`, texte `#F8FAFC` / `#94A3B8`, accent menthe `#5EEAD4`. Couleurs par domaine : épargne `#5EEAD4`, investissements `#38BDF8`, dépenses `#FBBF24`, objectifs `#A78BFA`. Polices Space Grotesk (titres, montants) et Inter. Cartes arrondies 24–28 px, emojis pour les catégories.
+- Toute modification de schéma : nouvelle `version()` Dexie dans `src/db.ts`, et ajouter la table à `TABLES_SYNCHRO` si elle doit être sauvegardée.
+- Chaque élément synchronisé a `id`, `updatedAt`, `deleted?` (suppression douce) : la fusion des sauvegardes garde la version la plus récente.
+
+## Stack
+
+React + Vite + TypeScript, Tailwind v4 (`@theme` dans `src/index.css`), Dexie + dexie-react-hooks, Recharts, vite-plugin-pwa, pdfjs-dist (chargé à la demande), HashRouter. `npm run build` vérifie les types.
+
+## Organisation
+
+| Onglet | Fichier | Contenu |
+| --- | --- | --- |
+| Accueil | `pages/Accueil.tsx` | Patrimoine net (livrets + investissements), courbe, camembert, tuiles, budget du mois |
+| Épargne | `pages/Epargne.tsx`, `pages/Livret.tsx` | Livrets, versements/retraits (+/−), courbe, mise à jour par relevé PDF |
+| Investir | `pages/Investissements.tsx`, `pages/EnveloppeInvest.tsx` | Enveloppes PEA/CTO/AV/PER/Crypto, positions, PRU, plus-value, stratégie (cibles), courbes, cours saisis à la main |
+| Dépenses | `pages/Depenses.tsx` | Dépenses du quotidien (catégories de type `depense`) rangées par enveloppes, bouton + flottant (saisie rapide façon Dime) |
+| Budget | `pages/Budget.tsx`, `budget.ts` | Entrées fixes, charges fixes, épargne, enveloppes variables ; validité par mois (`debut`, `fin`, `exceptions`) avec choix « ce mois-ci / et les suivants / tous les mois » |
+| Réglages | `pages/Reglages.tsx`, `backup.ts` | Prénom, export/import JSON (fusion ou remplacement) |
+
+Catégories (`categories.ts`) : types `depense` (quotidien), `fixe` (charges fixes), `revenu`, `transfert` (mis à part). Classement par mots-clés (le mot-clé doit commencer un mot ; le plus tôt dans le libellé gagne), puis code commerçant MCC, catégories par défaut à id fixe.
+
+## Imports (`src/imports/`)
+
+- `banquePostale.ts` : PDF Banque Postale (opérations du CCP, mouvements et soldes des livrets).
+- `tradeRepublic.ts` : PDF Trade Republic (sections compte courant / PEA, ordres avec ISIN et quantité).
+- `tradeRepublicCsv.ts` : export CSV Trade Republic (`account_type` PEA/DEFAULT ; montant net = amount + fee + tax ; virements internes repérés par IBAN utilisé dans les deux sens).
+- `dime.ts` : export CSV Dime.
+- `importer.ts` : anti-doublon (Trade Republic : date + montant, commun au PDF et au CSV), rapprochement Dime/saisie rapide ↔ banque (±1 € ou 2 %, ±3 jours, jamais avec un prélèvement ou un virement interne), livrets, investissements (`invest.ts` › `appliquerInvest`).
+
+## Tester
+
+Le plus fiable : `npm run build && npx vite preview`, puis un script Playwright (Chrome est dans `/usr/bin/google-chrome`) qui importe les fichiers fournis par Alexandre et prend des captures à 390×844. Ne jamais mettre ses fichiers dans le dépôt.
+
+## Idées en attente
+
+- Page Objectifs (montant cible, date, simulateur d'intérêts composés sur 1 à 30 ans) : pour l'instant un écran « bientôt ».
+- Récupération automatique des cours de bourse (optionnelle, service gratuit à trouver).
+- Crédits et dettes dans le patrimoine net.
