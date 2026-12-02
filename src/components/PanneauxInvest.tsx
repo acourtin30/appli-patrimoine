@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { aujourdhui, db, nouvelId, type Actif, type Enveloppe, type Transaction, type TypeEnveloppe, type TypeTransaction } from '../db'
 import { actifPour, coursA, enregistrerTransaction, mettreAJourCoursPartout, serieCours, supprimerTransaction, TYPES_ENVELOPPE, type Position } from '../invest'
 import { Courbe } from './Courbe'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { eurosCentimes, lireMontant } from '../format'
 import { Bouton, Champ, classeSaisie, Panneau } from './ui'
+import { normaliser } from '../categories'
+import { NOMS_CRYPTO } from '../imports/kraken'
 
 const nombre = (n?: number) => (n == null ? '' : String(n).replace('.', ','))
 
@@ -133,6 +135,48 @@ export function PanneauTransaction({
   const [montant, setMontant] = useState(transaction && !['achat', 'vente'].includes(transaction.type) ? nombre(transaction.montant) : '')
   const [confirmer, setConfirmer] = useState(false)
 
+  const champCapture = useRef<HTMLInputElement>(null)
+  const [capture, setCapture] = useState<{ etat: 'lecture'; p: number } | { etat: 'ok' | 'erreur'; texte: string } | null>(null)
+
+  /** Lit une capture d'écran d'ordre et pré-remplit le formulaire (à vérifier avant d'enregistrer). */
+  const lireCapture = async (f?: File) => {
+    if (champCapture.current) champCapture.current.value = ''
+    if (!f) return
+    setCapture({ etat: 'lecture', p: 0 })
+    try {
+      const { lireTexteCapture, analyserCapture } = await import('../imports/capture')
+      const o = analyserCapture(await lireTexteCapture(f, (p) => setCapture({ etat: 'lecture', p })))
+      const trouves: string[] = []
+      if (o.type) setType(o.type)
+      if (o.quantite) (setQuantite(nombre(o.quantite)), trouves.push('quantité'))
+      if (o.cours) (setCours(nombre(o.cours)), trouves.push('prix'))
+      if (o.frais != null) (setFrais(nombre(o.frais)), trouves.push('frais'))
+      if (o.date) (setDate(o.date), trouves.push('date'))
+      if (o.actif) {
+        const symbole = o.actif.toUpperCase()
+        const nom = NOMS_CRYPTO[symbole] ?? symbole
+        const existant = actifs.find((a) => a.isin === symbole || normaliser(a.nom) === normaliser(nom) || normaliser(a.nom) === normaliser(symbole))
+        if (existant) {
+          setActifId(existant.id)
+          setNouvelActif('')
+        } else {
+          setActifId('')
+          setNouvelActif(nom)
+          setIsin(symbole)
+        }
+        trouves.push(nom)
+      }
+      if (!o.quantite && !o.cours) throw new Error('Je n’ai pas reconnu d’ordre sur cette capture. Prends l’écran de détail de l’achat ou de la vente.')
+      const ecart = o.total && o.quantite && o.cours ? Math.abs((o.type === 'vente' ? o.quantite * o.cours - (o.frais ?? 0) : o.quantite * o.cours + (o.frais ?? 0)) - o.total) : 0
+      setCapture({
+        etat: 'ok',
+        texte: `Lu : ${trouves.join(', ')}.${ecart > 0.05 ? ` Le total calculé diffère de ${eurosCentimes(ecart)} du total de la capture (${eurosCentimes(o.total!)}) : vérifie les chiffres.` : ' Vérifie avant d’enregistrer.'}`,
+      })
+    } catch (e) {
+      setCapture({ etat: 'erreur', texte: (e as Error).message || 'Lecture impossible.' })
+    }
+  }
+
   const ordre = type === 'achat' || type === 'vente'
   const avecActif = ordre || type === 'dividende'
   const q = lireMontant(quantite)
@@ -166,6 +210,25 @@ export function PanneauTransaction({
   return (
     <Panneau titre={transaction ? 'Modifier l’opération' : `Nouvelle opération · ${enveloppe.nom}`} ouvert onFermer={onFermer}>
       <form onSubmit={enregistrer} className="flex flex-col gap-4">
+        {!transaction && (
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              disabled={capture?.etat === 'lecture'}
+              onClick={() => champCapture.current?.click()}
+              className="h-12 rounded-2xl border border-dashed border-ciel/50 text-ciel font-semibold text-[15px] flex items-center justify-center gap-2 disabled:opacity-60"
+            >
+              {capture?.etat === 'lecture' ? `Lecture de la capture… ${Math.round(capture.p * 100)} %` : '📷 Remplir depuis une capture d’écran'}
+            </button>
+            <input ref={champCapture} type="file" accept="image/*" className="hidden" onChange={(e) => lireCapture(e.target.files?.[0])} />
+            {capture && capture.etat !== 'lecture' && (
+              <p className={`m-0 text-[13px] leading-relaxed ${capture.etat === 'ok' ? 'text-menthe' : 'text-rouge'}`} role="status">
+                {capture.texte}
+              </p>
+            )}
+            {!capture && <p className="m-0 text-xs text-doux">L’écran de détail d’un ordre (Kraken, Trade Republic…). Lue sur ton téléphone, l’image n’est envoyée nulle part.</p>}
+          </div>
+        )}
         <div className="flex flex-wrap gap-1 p-1 rounded-2xl bg-fond" role="group" aria-label="Type d’opération">
           {TYPES.filter((t) => !enveloppe.especesExternes || (t.type !== 'depot' && t.type !== 'retrait')).map((t) => (
             <button key={t.type} type="button" aria-pressed={type === t.type} onClick={() => setType(t.type)} className={`flex-1 h-10 px-2 rounded-xl text-[13px] font-semibold ${type === t.type ? 'bg-carte text-texte' : 'text-doux'}`}>
@@ -201,10 +264,10 @@ export function PanneauTransaction({
                   setNouvelActif(e.target.value)
                   if (e.target.value) setActifId('')
                 }}
-                placeholder={actifs.length ? 'ou nouvel actif…' : 'Nom de l’actif (ex. S&P 500)'}
+                placeholder={actifs.length ? 'ou nouvel actif…' : enveloppe.type === 'Crypto' ? 'Nom (ex. Bitcoin)' : 'Nom de l’actif (ex. S&P 500)'}
                 aria-label="Nouvel actif"
               />
-              <input className={classeSaisie} value={isin} onChange={(e) => setIsin(e.target.value)} placeholder="ISIN (option)" aria-label="ISIN" />
+              <input className={classeSaisie} value={isin} onChange={(e) => setIsin(e.target.value)} placeholder={enveloppe.type === 'Crypto' ? 'Symbole (BTC)' : 'ISIN (option)'} aria-label="ISIN" />
             </div>
           </div>
         )}

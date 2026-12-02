@@ -14,7 +14,7 @@ export const estKraken = (texte: string) => {
 /** Anciens codes Kraken → symbole courant */
 const SYMBOLES: Record<string, string> = { XBT: 'BTC', XXBT: 'BTC', XDG: 'DOGE', XXDG: 'DOGE', XETH: 'ETH', XXRP: 'XRP', XLTC: 'LTC', XXLM: 'XLM', XXMR: 'XMR', XETC: 'ETC', XZEC: 'ZEC', XREP: 'REP', XMLN: 'MLN' }
 
-const NOMS: Record<string, string> = {
+export const NOMS_CRYPTO: Record<string, string> = {
   BTC: 'Bitcoin', ETH: 'Ethereum', SOL: 'Solana', XRP: 'XRP', ADA: 'Cardano', DOT: 'Polkadot', DOGE: 'Dogecoin', LTC: 'Litecoin',
   LINK: 'Chainlink', AVAX: 'Avalanche', MATIC: 'Polygon', POL: 'Polygon', ATOM: 'Cosmos', XLM: 'Stellar', USDC: 'USD Coin', USDT: 'Tether',
   BNB: 'BNB', TRX: 'TRON', XMR: 'Monero', ETC: 'Ethereum Classic', UNI: 'Uniswap', NEAR: 'NEAR', SUI: 'Sui', TON: 'Toncoin', PEPE: 'Pepe',
@@ -66,7 +66,7 @@ export function lireKraken(texte: string): ReleveLu {
       date: (c[iDate] ?? '').slice(0, 10),
       type: achat ? 'achat' : 'vente',
       isin: paire.base,
-      nom: NOMS[paire.base] ?? paire.base,
+      nom: NOMS_CRYPTO[paire.base] ?? paire.base,
       quantite: vol,
       cours: nb(c[iPrix]) || undefined,
       frais: frais || undefined,

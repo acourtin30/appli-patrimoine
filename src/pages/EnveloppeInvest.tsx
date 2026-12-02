@@ -11,6 +11,7 @@ import { PanneauActif, PanneauCours, PanneauEnveloppe, PanneauTransaction } from
 import { PanneauImport } from '../components/PanneauImport'
 import { Carte, Jauge } from '../components/ui'
 import { IcImporter, IcRetour } from '../components/Icones'
+import { FLAT_TAX_CRYPTO, pieceCrypto, qteCrypto, SEUIL_CESSIONS_CRYPTO, symboleCrypto } from '../crypto'
 
 const NOMS: Record<TypeTransaction, string> = { depot: 'Dépôt', retrait: 'Retrait', achat: 'Achat', vente: 'Vente', dividende: 'Dividende', frais: 'Frais' }
 const qte = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 5 })
@@ -50,8 +51,19 @@ export default function EnveloppeInvest() {
     ? [...bilan.positions].filter((p) => p.actif.cible != null).sort((a, b) => a.poids * 100 - (a.actif.cible ?? 0) - (b.poids * 100 - (b.actif.cible ?? 0)))[0]
     : null
   const coursAnciens = bilan.positions.some((p) => !p.coursSaisi)
+  const crypto = env.type === 'Crypto'
+  const annee = new Date().getFullYear()
+  const ventesAnnee = transactions.filter((x) => x.type === 'vente' && x.date.startsWith(String(annee))).reduce((a, x) => a + x.montant, 0)
+  /** Libellé d'une quantité : « 0,0018 BTC » en crypto, « 3 parts » ailleurs */
+  const libQte = (q: number, a?: Actif) => (crypto ? `${qteCrypto(q)} ${a ? symboleCrypto(a) : ''}`.trim() : `${qte(q)} part${q > 1 ? 's' : ''}`)
 
-  const stats: [string, number, boolean?][] = env.especesExternes
+  const stats: [string, number, boolean?][] = crypto
+    ? [
+        ['Achats', bilan.achats],
+        ['Ventes', bilan.ventes],
+        ['Frais', bilan.frais, true],
+      ]
+    : env.especesExternes
     ? [
         ['Achats', bilan.achats],
         ['Ventes', bilan.ventes],
@@ -95,7 +107,7 @@ export default function EnveloppeInvest() {
         <div className="mt-1">
           <GraphiquePerf points={serie} couleur={t.couleur} />
         </div>
-        <div className={`grid ${stats.length > 4 ? 'grid-cols-3' : 'grid-cols-2'} gap-2 mt-2`}>
+        <div className={`grid ${stats.length > 4 || stats.length === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-2 mt-2`}>
           {stats.map(([l, v, cts]) => (
             <div key={l} className="rounded-2xl py-2.5 px-2 bg-black/20 text-center">
               <div className="font-titre font-semibold text-[15px]">
@@ -105,6 +117,26 @@ export default function EnveloppeInvest() {
             </div>
           ))}
         </div>
+        {crypto && (
+          <div className="flex flex-col gap-1.5 mt-2">
+            <span className="text-[13px]">
+              {ventesAnnee <= SEUIL_CESSIONS_CRYPTO ? (
+                <>
+                  Ventes {annee} : <strong><Montant valeur={ventesAnnee} /></strong> <span className="text-doux">sur {euros(SEUIL_CESSIONS_CRYPTO)} : sous le seuil, pas d’impôt</span>
+                </>
+              ) : (
+                <span className="text-ambre">
+                  Ventes {annee} : <Montant valeur={ventesAnnee} />, au-dessus de {euros(SEUIL_CESSIONS_CRYPTO)} : les plus-values de l’année sont imposables (flat tax {String(FLAT_TAX_CRYPTO * 100).replace('.', ',')} %).
+                </span>
+              )}
+            </span>
+            <Jauge valeur={ventesAnnee / SEUIL_CESSIONS_CRYPTO} couleur={ventesAnnee > SEUIL_CESSIONS_CRYPTO ? '#F87171' : t.couleur} />
+            <span className="text-[11px] text-doux leading-relaxed">
+              Seule une vente contre des euros compte ; un échange crypto contre crypto n’est pas imposable.
+              {env.banque && /kraken|binance|coinbase|bitpanda|bitstamp/i.test(env.banque) ? ' Compte sur une plateforme étrangère : à déclarer chaque année (formulaire 3916-bis).' : ''}
+            </span>
+          </div>
+        )}
         {fiscal && (
           <div className="flex flex-col gap-1.5 mt-2">
             <span className="text-[13px]">
@@ -132,7 +164,7 @@ export default function EnveloppeInvest() {
           {env.especesExternes ? 'Vente' : '+ Dépôt'}
         </button>
         <button type="button" onClick={() => setPanneau({ type: 'import' })} className="h-12 rounded-2xl bg-carte font-semibold text-[15px] flex items-center justify-center gap-1.5">
-          <IcImporter taille={17} /> PDF
+          <IcImporter taille={17} /> {crypto ? 'Importer' : 'PDF'}
         </button>
       </div>
 
@@ -154,10 +186,14 @@ export default function EnveloppeInvest() {
             {bilan.positions.map((p, i) => (
               <button key={p.actif.id} type="button" onClick={() => setPanneau({ type: 'actif', a: p.actif, p })} className={`w-full flex flex-col gap-1.5 py-3 text-left ${i < bilan.positions.length - 1 ? 'border-b border-ligne' : ''}`}>
                 <span className="flex items-start gap-3 w-full">
+                  {crypto && <PastilleCrypto actif={p.actif} />}
                   <span className="flex-1 min-w-0 flex flex-col">
-                    <span className="text-[15px] font-semibold truncate">{p.actif.nom}</span>
+                    <span className="text-[15px] font-semibold truncate">
+                      {p.actif.nom}
+                      {crypto && symboleCrypto(p.actif) !== p.actif.nom.toUpperCase() && <span className="text-doux font-normal text-xs"> {symboleCrypto(p.actif)}</span>}
+                    </span>
                     <span className="text-xs text-doux">
-                      {qte(p.quantite)} part{p.quantite > 1 ? 's' : ''} · PRU {masque ? '••' : eurosCentimes(p.pru)}
+                      {masque && crypto ? '••' : libQte(p.quantite, p.actif)} · PRU {masque ? '••' : eurosCentimes(p.pru)}
                     </span>
                   </span>
                   <span className="flex flex-col items-end">
@@ -175,7 +211,8 @@ export default function EnveloppeInvest() {
                   </div>
                 )}
                 <span className="text-[11px] text-doux">
-                  Cours {masque ? '••' : eurosCentimes(p.cours)} {p.coursSaisi && p.coursDate ? `au ${dateCourte(p.coursDate)}` : '(dernier ordre)'} · {Math.round(p.poids * 100)} % de l’enveloppe
+                  {crypto ? `1 ${symboleCrypto(p.actif)} = ` : 'Cours '}
+                  {masque ? '••' : eurosCentimes(p.cours)} {p.coursSaisi && p.coursDate ? `au ${dateCourte(p.coursDate)}` : '(dernier ordre)'} · {Math.round(p.poids * 100)} % de l’enveloppe
                   {p.actif.cible != null ? ` · cible ${p.actif.cible} %` : ''}
                 </span>
               </button>
@@ -211,7 +248,7 @@ export default function EnveloppeInvest() {
                 )}
               </>
             ) : (
-              <p className="m-0 text-[13px] text-doux">Touche une position pour fixer sa part visée (ex. 70 % S&P 500, 30 % Europe) : l’appli te dira où investir pour rester dans ta stratégie.</p>
+              <p className="m-0 text-[13px] text-doux">{crypto ? 'Touche une crypto pour fixer sa part visée (ex. 70 % Bitcoin, 20 % Ethereum, 10 % Solana)' : 'Touche une position pour fixer sa part visée (ex. 70 % S&P 500, 30 % Europe)'} : l’appli te dira où investir pour rester dans ta stratégie.</p>
             )}
           </Carte>
         </div>
@@ -230,6 +267,7 @@ export default function EnveloppeInvest() {
               const entree = x.type === 'depot' || x.type === 'vente' || x.type === 'dividende'
               return (
                 <button key={x.id} type="button" onClick={() => setPanneau({ type: 'transaction', t: x })} className={`w-full flex items-center gap-3 py-3 text-left ${i < historique.length - 1 ? 'border-b border-ligne' : ''}`}>
+                  {crypto && a && <PastilleCrypto actif={a} petite />}
                   <span className="flex-1 min-w-0 flex flex-col">
                     <span className="text-[14px] truncate">
                       {NOMS[x.type]}
@@ -237,7 +275,7 @@ export default function EnveloppeInvest() {
                     </span>
                     <span className="text-xs text-doux truncate">
                       {dateLongue(x.date)}
-                      {x.quantite ? ` · ${qte(x.quantite)} × ${masque ? '••' : eurosCentimes(x.cours ?? x.montant / x.quantite)}` : ''}
+                      {x.quantite ? ` · ${masque && crypto ? '••' : libQte(x.quantite, a)} × ${masque ? '••' : eurosCentimes(x.cours ?? x.montant / x.quantite)}` : ''}
                       {x.frais ? ` · frais ${eurosCentimes(x.frais)}` : ''}
                       {x.libelle ? ` · ${x.libelle}` : ''}
                     </span>
@@ -258,5 +296,20 @@ export default function EnveloppeInvest() {
       {panneau?.type === 'import' && <PanneauImport ouvert onFermer={() => setPanneau(null)} />}
       {panneau?.type === 'cours' && <PanneauCours actifs={actifs} transactions={transactions} onFermer={() => setPanneau(null)} />}
     </div>
+  )
+}
+
+/** Pastille ronde aux couleurs de la crypto (₿ orange pour Bitcoin…). */
+function PastilleCrypto({ actif, petite }: { actif: Actif; petite?: boolean }) {
+  const symbole = symboleCrypto(actif)
+  const { couleur, signe } = pieceCrypto(symbole)
+  return (
+    <span
+      className={`${petite ? 'w-8 h-8 text-[15px]' : 'w-10 h-10 text-[19px]'} rounded-full shrink-0 flex items-center justify-center font-bold text-white`}
+      style={{ background: couleur, boxShadow: `0 0 0 3px ${couleur}33` }}
+      aria-hidden="true"
+    >
+      {signe}
+    </span>
   )
 }

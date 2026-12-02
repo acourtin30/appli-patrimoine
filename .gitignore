@@ -29,3 +29,6 @@ patrimoine-*.json
 *.pdf
 donnees/
 !exemples/*.csv
+
+# Moteur OCR copié au build (scripts/copier-ocr.mjs)
+public/tesseract/
