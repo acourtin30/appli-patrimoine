@@ -247,8 +247,9 @@ async function enveloppePour(type: 'PEA' | 'CTO' | 'Crypto', banque: string): Pr
     nom: type,
     type,
     banque,
-    // Chez Trade Republic, le compte-titres et la crypto utilisent les espèces du compte courant
-    especesExternes: type !== 'PEA' && /trade republic/i.test(banque),
+    // Chez Trade Republic, le compte-titres et la crypto utilisent les espèces du compte courant.
+    // Kraken : l'export des trades n'a pas les dépôts d'euros, on suit donc le montant investi (achats − ventes).
+    especesExternes: type !== 'PEA' && /trade republic|kraken/i.test(banque),
     ordre: toutes.length,
     updatedAt: Date.now(),
   }

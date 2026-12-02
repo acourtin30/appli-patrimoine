@@ -7,7 +7,7 @@ export interface ElementTexte {
   page: number
 }
 
-export type SourceImport = 'banque-postale' | 'trade-republic' | 'dime' | 'manuel'
+export type SourceImport = 'banque-postale' | 'trade-republic' | 'dime' | 'kraken' | 'manuel'
 
 export interface OperationLue {
   /** Date retenue (date d'achat si connue, sinon date de l'opération), AAAA-MM-JJ */

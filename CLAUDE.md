@@ -39,6 +39,7 @@ Catégories (`categories.ts`) : types `depense` (quotidien), `fixe` (charges fix
 - `tradeRepublic.ts` : PDF Trade Republic (sections compte courant / PEA, ordres avec ISIN et quantité).
 - `tradeRepublicCsv.ts` : export CSV Trade Republic (`account_type` PEA/DEFAULT ; montant net = amount + fee + tax ; virements internes repérés par IBAN utilisé dans les deux sens).
 - `dime.ts` : export CSV Dime.
+- `kraken.ts` : export CSV Kraken « Spot trades » (achats/ventes en EUR seulement, paires `XXBTZEUR` / `BTC/EUR` / `SOLEUR` normalisées, symbole rangé dans `isin`). Pas de dépôts dans ce fichier : l'enveloppe Crypto Kraken a `especesExternes` (investi = achats − ventes). Fichier sans ligne → message clair.
 - `importer.ts` : anti-doublon (Trade Republic : date + montant, commun au PDF et au CSV), rapprochement Dime/saisie rapide ↔ banque (±1 € ou 2 %, ±3 jours, jamais avec un prélèvement ou un virement interne), livrets, investissements (`invest.ts` › `appliquerInvest`).
 
 ## Tester

@@ -228,7 +228,7 @@ export default function Accueil() {
       </div>
 
       <Ligne vers="/depenses?importer=1" Icone={IcImporter} titre="Importer un relevé">
-        PDF Banque Postale, Trade Republic ou export Dime
+        PDF Banque Postale, Trade Republic, export Dime ou Kraken
       </Ligne>
     </div>
   )

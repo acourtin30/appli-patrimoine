@@ -63,7 +63,7 @@ export function PanneauImport({ ouvert, onFermer }: { ouvert: boolean; onFermer:
       {etape.nom === 'choix' && (
         <div className="flex flex-col gap-4">
           <p className="m-0 text-[14px] text-doux leading-relaxed">
-            Dépose ton relevé <strong className="text-texte font-semibold">PDF Banque Postale</strong> ou <strong className="text-texte font-semibold">Trade Republic</strong>, ou un <strong className="text-texte font-semibold">export CSV</strong> (Trade Republic ou Dime). Tout est rangé au bon endroit : dépenses, livrets, PEA et CTO. Les opérations déjà importées sont ignorées : tu peux réimporter sans risque de doublon.
+            Dépose ton relevé <strong className="text-texte font-semibold">PDF Banque Postale</strong> ou <strong className="text-texte font-semibold">Trade Republic</strong>, ou un <strong className="text-texte font-semibold">export CSV</strong> (Trade Republic, Dime ou trades Kraken). Tout est rangé au bon endroit : dépenses, livrets, PEA, CTO et crypto. Les opérations déjà importées sont ignorées : tu peux réimporter sans risque de doublon.
           </p>
           <Bouton onClick={() => champ.current?.click()}>
             <IcImporter taille={18} /> Choisir un fichier
@@ -78,14 +78,23 @@ export function PanneauImport({ ouvert, onFermer }: { ouvert: boolean; onFermer:
         <div className="flex flex-col gap-4">
           <div className="text-[13px] text-doux">
             {NOMS_SOURCES[etape.apercu.releve.source]} · {etape.fichier}
-            {etape.apercu.du && ` · du ${dateCourte(etape.apercu.du)} au ${dateCourte(etape.apercu.au!)}`}
+            {etape.apercu.du
+              ? ` · du ${dateCourte(etape.apercu.du)} au ${dateCourte(etape.apercu.au!)}`
+              : etape.apercu.releve.periode && /^\d{4}-\d{2}-\d{2} → \d{4}-\d{2}-\d{2}$/.test(etape.apercu.releve.periode)
+                ? ` · du ${dateCourte(etape.apercu.releve.periode.slice(0, 10))} au ${dateCourte(etape.apercu.releve.periode.slice(-10))}`
+                : ''}
           </div>
+          {etape.apercu.releve.operations.length > 0 ? (
           <div className="grid grid-cols-2 gap-2">
             <Chiffre libelle="Nouvelles opérations" valeur={String(etape.apercu.nouvelles)} couleur="text-menthe" />
             <Chiffre libelle="Déjà importées" valeur={String(etape.apercu.dejaImportees)} couleur="text-doux" />
             <Chiffre libelle="Sorties" valeur={euros(etape.apercu.depenses)} couleur="text-texte" />
             <Chiffre libelle="Entrées" valeur={euros(etape.apercu.revenus)} couleur="text-texte" />
           </div>
+          ) : (
+            etape.apercu.investissements === 0 &&
+            derniersSoldes(etape.apercu).length === 0 && <p className="m-0 text-sm text-doux">Tout ce fichier est déjà importé : rien de nouveau.</p>
+          )}
           {etape.apercu.investissements > 0 && (
             <div className="flex flex-col gap-1.5 bg-fond rounded-2xl p-3 text-sm">
               <span className="text-xs text-doux">Investissements (ordres, versements, dividendes)</span>

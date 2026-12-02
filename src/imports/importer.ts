@@ -7,6 +7,7 @@ export const NOMS_SOURCES: Record<string, string> = {
   'banque-postale': 'Banque Postale',
   'trade-republic': 'Trade Republic',
   dime: 'Dime',
+  kraken: 'Kraken',
   manuel: 'Saisie manuelle',
 }
 
