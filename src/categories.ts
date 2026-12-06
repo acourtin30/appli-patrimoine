@@ -16,7 +16,7 @@ const DEFAUTS: Defaut[] = [
   ['cat-utilitaire', 'Utilitaire', 'depense', '#94A3B8', ['NORAUTO', 'FEU VERT', 'LEROY MERLIN', 'CASTORAMA', 'BRICO', 'CONTROLE TECHNIQUE'], '💡'],
   ['cat-soins', 'Soins', 'depense', '#F87171', ['PHARMACIE', 'DOCTOLIB', 'MEDECIN', 'DENTISTE', 'OPTIC', 'COIFF'], '🏥'],
   ['cat-sport', 'Sport', 'depense', '#38BDF8', ['BASIC FIT', 'BASIC-FIT', 'FITNESS', 'ESCALADE', 'DECATHLON', 'INTERSPORT', 'GO SPORT'], '🏃'],
-  ['cat-logement', 'Logement', 'fixe', '#818CF8', ['ROUCAYROL', 'LOYER', 'EDF', 'ENGIE', 'VEOLIA', 'TOTALENERGIES ELEC'], '🏠'],
+  ['cat-logement', 'Logement', 'fixe', '#818CF8', ['LOYER', 'EDF', 'ENGIE', 'VEOLIA', 'TOTALENERGIES ELEC'], '🏠'],
   ['cat-abonnements', 'Abonnements', 'fixe', '#2DD4BF', ['BOUYGUES', 'FREE MOBILE', 'FREE TELECOM', 'ORANGE', 'SFR', 'SOSH', 'NETFLIX', 'SPOTIFY', 'DEEZER', 'APPLE.COM', 'DISNEY', 'CANAL'], '📱'],
   ['cat-assurances', 'Assurances', 'fixe', '#A78BFA', ['MATMUT', 'MAIF', 'MACIF', 'AXA', 'ALLIANZ', 'GMF', 'MUTUELLE', 'MGEN', 'ASSURANCE'], '🛡️'],
   ['cat-credits', 'Crédits & prêts', 'fixe', '#F87171', ['ECHEANCE PRET', 'REMBOURSEMENT PRET', 'CREDIT AUTO'], '🏦'],

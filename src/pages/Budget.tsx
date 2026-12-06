@@ -435,7 +435,7 @@ export function PanneauLigne({
 
         {!variable && (
           <Champ libelle="Mot-clé sur le relevé (facultatif)" aide="Pour cocher automatiquement la ligne quand l’opération apparaît sur un relevé.">
-            <input className={classeSaisie} value={motCle} onChange={(e) => setMotCle(e.target.value.toUpperCase())} placeholder="ex. ROUCAYROL" />
+            <input className={classeSaisie} value={motCle} onChange={(e) => setMotCle(e.target.value.toUpperCase())} placeholder="ex. LOYER, EDF…" />
           </Champ>
         )}
 

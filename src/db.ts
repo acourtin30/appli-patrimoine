@@ -174,9 +174,17 @@ export interface Objectif extends Base {
   date?: string
   sources?: SourceObjectif[]
   // Principal
-  /** Rente mensuelle visée (€) */
+  /** « rente » : vivre d'une rente mensuelle (capital = rente × 12 / retrait) ; « capital » : atteindre un montant */
+  mode?: 'rente' | 'capital'
+  /** Rente mensuelle visée (€), mode rente */
   rente?: number
+  /** Montant visé (€), mode capital */
+  capital?: number
+  /** Année visée */
+  anneeVisee?: number
+  /** Ancien champ (âge visé) : sert à retrouver l'année visée avec l'année de naissance */
   ageVise?: number
+  /** Facultatif : pour afficher les âges */
   anneeNaissance?: number
   /** Rendement annuel supposé, en % */
   taux?: number

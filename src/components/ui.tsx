@@ -58,7 +58,7 @@ export function Bouton({
 
 export function Champ({ libelle, children, aide }: { libelle: string; children: ReactNode; aide?: string }) {
   return (
-    <label className="flex flex-col gap-1.5">
+    <label className="flex flex-col gap-1.5 min-w-0">
       <span className="text-[13px] text-doux">{libelle}</span>
       {children}
       {aide && <span className="text-xs text-doux">{aide}</span>}
@@ -81,7 +81,7 @@ export function Panneau({ titre, ouvert, onFermer, children }: { titre: string; 
   return (
     <div className="fixed inset-0 z-50 flex items-end min-[900px]:items-center justify-center" role="dialog" aria-modal="true" aria-label={titre}>
       <button type="button" aria-label="Fermer" className="absolute inset-0 bg-black/60" onClick={onFermer} />
-      <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto bg-carte border-t min-[900px]:border border-ligne rounded-t-3xl min-[900px]:rounded-3xl p-5 pb-safe">
+      <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-contain bg-carte border-t min-[900px]:border border-ligne rounded-t-3xl min-[900px]:rounded-3xl p-5 pb-safe">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-titre font-bold text-xl m-0">{titre}</h2>
           <button type="button" aria-label="Fermer" onClick={onFermer} className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center text-doux active:bg-ligne">

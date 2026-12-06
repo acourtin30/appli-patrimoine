@@ -46,7 +46,7 @@ export default function App() {
                       couleur="#FB923C"
                       Icone={IcSimulation}
                       etape="prochaine étape"
-                      texte="Simule tes projets : intérêts composés, rente à 45–50 ans, achat immobilier, installation du cabinet."
+                      texte="Simule tes projets : intérêts composés, rente, achat immobilier, création d’entreprise."
                     />
                   }
                 />

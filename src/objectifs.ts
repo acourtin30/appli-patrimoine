@@ -9,20 +9,26 @@ export const RETRAIT_DEFAUT = 4
 // ————— Objectif principal : liberté financière —————
 
 export interface Projection {
-  /** Capital qui permet de verser la rente visée (rente × 12 / taux de retrait) */
+  /** Montant à atteindre : rente × 12 / taux de retrait, ou le montant visé */
   capitalCible: number
   progression: number
+  anneeVisee?: number
   ageActuel?: number
-  /** Âge auquel le capital cible est atteint au rythme actuel (undefined : jamais avec ces paramètres) */
-  ageProjete?: number
-  /** Année correspondante */
+  /** Année (avec décimales) où la cible est atteinte au rythme actuel ; undefined : jamais avec ces paramètres */
   anneeProjetee?: number
-  /** Épargne mensuelle nécessaire pour atteindre la cible à l'âge visé */
+  ageProjete?: number
+  /** Épargne mensuelle nécessaire pour atteindre la cible l'année visée */
   effortNecessaire?: number
   epargneMensuelle: number
-  /** Points de la courbe projetée (âge → capital), jusqu'à la cible ou 70 ans */
-  courbe: { age: number; capital: number; cible: number }[]
+  /** Points de la courbe projetée (une par année) */
+  courbe: { annee: number; age?: number; capital: number; cible: number }[]
 }
+
+/** L'objectif principal est-il assez rempli pour être projeté ? */
+export const principalDefini = (o?: Objectif) => !!o && ((o.mode ?? 'rente') === 'rente' ? !!o.rente : !!o.capital)
+
+/** Année visée, y compris pour les objectifs enregistrés avec un âge visé. */
+export const anneeVisee = (o: Objectif) => o.anneeVisee ?? (o.ageVise && o.anneeNaissance ? o.anneeNaissance + o.ageVise : undefined)
 
 const tauxMensuel = (tauxAnnuel: number) => Math.pow(1 + tauxAnnuel / 100, 1 / 12) - 1
 
@@ -55,32 +61,25 @@ export function effortPourAtteindre(p0: number, i: number, cible: number, n: num
 export function projeter(o: Objectif, patrimoine: number, epargneMensuelle: number, aujourdhui = new Date()): Projection {
   const taux = o.taux ?? TAUX_DEFAUT
   const retrait = o.tauxRetrait ?? RETRAIT_DEFAUT
-  const capitalCible = ((o.rente ?? 0) * 12) / (retrait / 100)
+  const capitalCible = (o.mode ?? 'rente') === 'capital' ? (o.capital ?? 0) : ((o.rente ?? 0) * 12) / (retrait / 100)
   const i = tauxMensuel(taux)
-  const annee = aujourdhui.getFullYear()
-  const ageActuel = o.anneeNaissance ? annee - o.anneeNaissance : undefined
+  const annee = aujourdhui.getFullYear() + aujourdhui.getMonth() / 12
+  const visee = anneeVisee(o)
+  const ageActuel = o.anneeNaissance ? Math.floor(annee) - o.anneeNaissance : undefined
   const mois = moisPourAtteindre(patrimoine, epargneMensuelle, i, capitalCible)
-  const ageProjete = ageActuel !== undefined && Number.isFinite(mois) ? ageActuel + mois / 12 : undefined
-  const effortNecessaire =
-    ageActuel !== undefined && o.ageVise ? effortPourAtteindre(patrimoine, i, capitalCible, Math.round((o.ageVise - ageActuel) * 12)) : undefined
+  const anneeProjetee = Number.isFinite(mois) ? annee + mois / 12 : undefined
+  const ageProjete = anneeProjetee !== undefined && o.anneeNaissance ? anneeProjetee - o.anneeNaissance : undefined
+  const effortNecessaire = visee ? effortPourAtteindre(patrimoine, i, capitalCible, Math.max(0, Math.round((visee - annee) * 12))) : undefined
 
   const courbe: Projection['courbe'] = []
-  if (ageActuel !== undefined && capitalCible > 0) {
-    const fin = Math.min(70, Math.max(o.ageVise ?? 0, Math.ceil(ageProjete ?? 70)) + 2)
-    for (let a = ageActuel; a <= fin; a++) {
-      courbe.push({ age: a, capital: Math.round(capitalApres(patrimoine, epargneMensuelle, i, (a - ageActuel) * 12)), cible: Math.round(capitalCible) })
+  if (capitalCible > 0) {
+    const debut = aujourdhui.getFullYear()
+    const fin = Math.min(debut + 50, Math.max(visee ?? 0, Math.ceil(anneeProjetee ?? debut + 40)) + 2)
+    for (let a = debut; a <= fin; a++) {
+      courbe.push({ annee: a, age: o.anneeNaissance ? a - o.anneeNaissance : undefined, capital: Math.round(capitalApres(patrimoine, epargneMensuelle, i, Math.max(0, (a - annee) * 12))), cible: Math.round(capitalCible) })
     }
   }
-  return {
-    capitalCible,
-    progression: capitalCible > 0 ? patrimoine / capitalCible : 0,
-    ageActuel,
-    ageProjete,
-    anneeProjetee: ageProjete !== undefined && ageActuel !== undefined ? annee + Math.ceil(mois / 12) : undefined,
-    effortNecessaire,
-    epargneMensuelle,
-    courbe,
-  }
+  return { capitalCible, progression: capitalCible > 0 ? patrimoine / capitalCible : 0, anneeVisee: visee, ageActuel, anneeProjetee, ageProjete, effortNecessaire, epargneMensuelle, courbe }
 }
 
 // ————— Objectifs secondaires —————

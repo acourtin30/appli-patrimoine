@@ -23,6 +23,17 @@ body,
   color: var(--color-texte);
 }
 
+html,
+body {
+  /* Rien ne doit pouvoir faire glisser l'appli sur les côtés */
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+}
+
+#root {
+  overflow-x: clip;
+}
+
 body {
   margin: 0;
   font-family: var(--font-sans);
@@ -46,6 +57,16 @@ body {
 
   input[type="date"] {
     color-scheme: dark;
+    /* Sur iPhone, le champ date a une largeur minimale qui dépasse sa colonne : on le contraint */
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    display: block;
+    text-align: left;
+  }
+
+  input[type="date"]::-webkit-date-and-time-value {
+    text-align: left;
   }
 }
 

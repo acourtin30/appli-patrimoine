@@ -7,7 +7,7 @@ import { dateCourte, pourcent } from '../format'
 import { Courbe } from '../components/Courbe'
 import { Repartition } from '../components/Repartition'
 import { suivre } from '../budget'
-import { projeter } from '../objectifs'
+import { principalDefini, projeter } from '../objectifs'
 import { couleursComptes, emojiCompte, estEpargne } from '../epargne'
 import { Montant, useMasque } from '../components/Montant'
 import { BoutonRond } from '../components/ui'
@@ -251,13 +251,21 @@ export default function Accueil() {
           )}
         </Tuile>
         <Tuile vers="/objectifs" fond="#1F1A36" couleur="#A78BFA" doux="#C4B8E8" Icone={IcObjectifs} libelle="Objectifs">
-          {objectifPrincipal?.rente ? (
+          {principalDefini(objectifPrincipal) ? (
             (() => {
-              const p = projeter(objectifPrincipal, totaux.net, objectifPrincipal.epargneMensuelle ?? budget?.totaux.investissements ?? 0)
+              const p = projeter(objectifPrincipal!, totaux.net, objectifPrincipal!.epargneMensuelle ?? budget?.totaux.investissements ?? 0)
               return (
                 <span className="flex flex-col">
-                  <span className="font-titre font-bold text-[22px]">{p.ageProjete !== undefined ? `${Math.floor(p.ageProjete)} ans` : `${(p.progression * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`}</span>
-                  <span className="text-xs text-[#C4B8E8] truncate">{p.ageProjete !== undefined ? 'liberté financière' : 'de ta liberté financière'}</span>
+                  <span className="font-titre font-bold text-[22px]">
+                    {p.progression >= 1
+                      ? 'Atteint 🎉'
+                      : p.anneeProjetee !== undefined
+                        ? p.ageProjete !== undefined
+                          ? `${Math.floor(p.ageProjete)} ans`
+                          : `En ${Math.ceil(p.anneeProjetee)}`
+                        : `${(p.progression * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`}
+                  </span>
+                  <span className="text-xs text-[#C4B8E8] truncate">{objectifPrincipal!.nom}</span>
                 </span>
               )
             })()
