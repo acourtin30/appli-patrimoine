@@ -194,6 +194,13 @@ export interface Objectif extends Base {
   epargneMensuelle?: number
 }
 
+/** Scénario enregistré d'un simulateur (page Simulations). */
+export interface Simulation extends Base {
+  nom: string
+  type: 'pea' | 'avancee'
+  params: Record<string, number | string | boolean>
+}
+
 export interface Reglage {
   cle: string
   valeur: unknown
@@ -210,6 +217,7 @@ class BasePatrimoine extends Dexie {
   actifs!: Table<Actif, string>
   transactions!: Table<Transaction, string>
   objectifs!: Table<Objectif, string>
+  simulations!: Table<Simulation, string>
   reglages!: Table<Reglage, string>
 
   constructor() {
@@ -279,13 +287,27 @@ class BasePatrimoine extends Dexie {
       objectifs: 'id, type',
       reglages: 'cle',
     })
+    this.version(6).stores({
+      comptes: 'id, type, updatedAt',
+      mouvements: 'id, compteId, date, cle',
+      categories: 'id',
+      operations: 'id, date, categorieId, source, cle, fusionneDans',
+      instantanes: 'id, date',
+      budget: 'id, groupe',
+      enveloppes: 'id',
+      actifs: 'id, enveloppeId, isin',
+      transactions: 'id, enveloppeId, actifId, date, cle',
+      objectifs: 'id, type',
+      simulations: 'id, type',
+      reglages: 'cle',
+    })
   }
 }
 
 export const db = new BasePatrimoine()
 
 /** Tables incluses dans les sauvegardes et la fusion. */
-export const TABLES_SYNCHRO = ['comptes', 'mouvements', 'categories', 'operations', 'instantanes', 'budget', 'enveloppes', 'actifs', 'transactions', 'objectifs'] as const
+export const TABLES_SYNCHRO = ['comptes', 'mouvements', 'categories', 'operations', 'instantanes', 'budget', 'enveloppes', 'actifs', 'transactions', 'objectifs', 'simulations'] as const
 export type TableSynchro = (typeof TABLES_SYNCHRO)[number]
 
 export const nouvelId = () =>

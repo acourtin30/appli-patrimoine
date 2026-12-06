@@ -2,7 +2,9 @@ import { HashRouter, Route, Routes } from 'react-router-dom'
 import { FournisseurMasque } from './components/Montant'
 import { NavMobile, NavOrdi } from './components/Navigation'
 import Accueil from './pages/Accueil'
-import Bientot from './pages/Bientot'
+import Simulations from './pages/Simulations'
+import SimulationPea from './pages/SimulationPea'
+import SimulationAvancee from './pages/SimulationAvancee'
 import Objectifs from './pages/Objectifs'
 import Epargne from './pages/Epargne'
 import Depenses from './pages/Depenses'
@@ -13,7 +15,6 @@ import Investissements from './pages/Investissements'
 import EnveloppeInvest from './pages/EnveloppeInvest'
 import { FournisseurAjoutRapide } from './components/AjoutRapide'
 import Reglages from './pages/Reglages'
-import { IcSimulation } from './components/Icones'
 import { Verrou } from './components/Verrou'
 
 export default function App() {
@@ -38,18 +39,11 @@ export default function App() {
                 <Route path="/budget" element={<Budget />} />
                 <Route path="/categories" element={<Categories />} />
                 <Route path="/objectifs" element={<Objectifs />} />
-                <Route
-                  path="/simulations"
-                  element={
-                    <Bientot
-                      titre="Simulations"
-                      couleur="#FB923C"
-                      Icone={IcSimulation}
-                      etape="prochaine étape"
-                      texte="Simule tes projets : intérêts composés, rente, achat immobilier, création d’entreprise."
-                    />
-                  }
-                />
+                <Route path="/simulations" element={<Simulations />} />
+                <Route path="/simulations/pea" element={<SimulationPea />} />
+                <Route path="/simulations/pea/:id" element={<SimulationPea key="pea-id" />} />
+                <Route path="/simulations/avancee" element={<SimulationAvancee />} />
+                <Route path="/simulations/avancee/:id" element={<SimulationAvancee key="avancee-id" />} />
                 <Route path="/reglages" element={<Reglages />} />
                 <Route path="*" element={<Accueil />} />
               </Routes>

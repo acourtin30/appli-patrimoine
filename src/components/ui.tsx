@@ -2,12 +2,12 @@ import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { IcFermer, IcRetour } from './Icones'
 
-export function Page({ titre, retour, action, children }: { titre: ReactNode; retour?: boolean; action?: ReactNode; children: ReactNode }) {
+export function Page({ titre, retour, retourVers = '/', action, children }: { titre: ReactNode; retour?: boolean; retourVers?: string; action?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-4">
       <header className="flex items-center gap-2 min-h-11">
         {retour && (
-          <Link to="/" aria-label="Retour" className="w-11 h-11 -ml-2 rounded-full flex items-center justify-center text-doux active:bg-carte">
+          <Link to={retourVers} aria-label="Retour" className="w-11 h-11 -ml-2 rounded-full flex items-center justify-center text-doux active:bg-carte">
             <IcRetour />
           </Link>
         )}

@@ -28,6 +28,7 @@ export default function Accueil() {
   const { ouvrir: ajouterDepense } = useAjoutRapide()
   const [periode, setPeriode] = useState<(typeof PERIODES)[number]['cle']>('1A')
 
+  const nbScenarios = useLiveQuery(() => db.simulations.filter((s) => !s.deleted).count(), [])
   const comptes = useLiveQuery(() => db.comptes.filter(estEpargne).toArray(), [])
   const depensesMois = useLiveQuery(async () => {
     const mois = aujourdhui().slice(0, 7)
@@ -274,7 +275,14 @@ export default function Accueil() {
           )}
         </Tuile>
         <Tuile vers="/simulations" fond="#2B1D14" couleur="#FB923C" doux="#E2C1A6" Icone={IcSimulation} libelle="Simulations">
-          <span className="text-[13px] text-[#E2C1A6]">Bientôt</span>
+          {nbScenarios ? (
+            <span className="flex flex-col">
+              <span className="font-titre font-bold text-[22px]">{nbScenarios}</span>
+              <span className="text-xs text-[#E2C1A6] truncate">scénario{nbScenarios > 1 ? 's' : ''} enregistré{nbScenarios > 1 ? 's' : ''}</span>
+            </span>
+          ) : (
+            <span className="text-[13px] text-[#E2C1A6]">PEA, intérêts composés</span>
+          )}
         </Tuile>
       </div>
 
