@@ -149,6 +149,43 @@ export interface Instantane extends Base {
   parClasse: Record<string, number>
 }
 
+/** Source d'un objectif : un compte d'épargne (`c:<id>`) ou une enveloppe d'investissement (`e:<id>`), en entier ou pour une part. */
+export interface SourceObjectif {
+  ref: string
+  /** Part réservée à l'objectif (€). Absent : tout le solde compte. */
+  montant?: number
+}
+
+/**
+ * Objectif. « principal » (un seul) : liberté financière, relié à tout le patrimoine.
+ * « secondaire » : montant + date, rempli par ses sources.
+ */
+export interface Objectif extends Base {
+  type: 'principal' | 'secondaire'
+  nom: string
+  emoji?: string
+  couleur?: string
+  /** Texte libre (mise en forme légère : # titre, - puce, [ ] / [x] case) */
+  note?: string
+  ordre: number
+  // Secondaire
+  montant?: number
+  /** Date cible AAAA-MM-JJ */
+  date?: string
+  sources?: SourceObjectif[]
+  // Principal
+  /** Rente mensuelle visée (€) */
+  rente?: number
+  ageVise?: number
+  anneeNaissance?: number
+  /** Rendement annuel supposé, en % */
+  taux?: number
+  /** Taux de retrait annuel, en % (règle des 4 %) */
+  tauxRetrait?: number
+  /** Épargne mensuelle (€) ; absente : celle prévue au budget */
+  epargneMensuelle?: number
+}
+
 export interface Reglage {
   cle: string
   valeur: unknown
@@ -164,6 +201,7 @@ class BasePatrimoine extends Dexie {
   enveloppes!: Table<Enveloppe, string>
   actifs!: Table<Actif, string>
   transactions!: Table<Transaction, string>
+  objectifs!: Table<Objectif, string>
   reglages!: Table<Reglage, string>
 
   constructor() {
@@ -220,13 +258,26 @@ class BasePatrimoine extends Dexie {
       transactions: 'id, enveloppeId, actifId, date, cle',
       reglages: 'cle',
     })
+    this.version(5).stores({
+      comptes: 'id, type, updatedAt',
+      mouvements: 'id, compteId, date, cle',
+      categories: 'id',
+      operations: 'id, date, categorieId, source, cle, fusionneDans',
+      instantanes: 'id, date',
+      budget: 'id, groupe',
+      enveloppes: 'id',
+      actifs: 'id, enveloppeId, isin',
+      transactions: 'id, enveloppeId, actifId, date, cle',
+      objectifs: 'id, type',
+      reglages: 'cle',
+    })
   }
 }
 
 export const db = new BasePatrimoine()
 
 /** Tables incluses dans les sauvegardes et la fusion. */
-export const TABLES_SYNCHRO = ['comptes', 'mouvements', 'categories', 'operations', 'instantanes', 'budget', 'enveloppes', 'actifs', 'transactions'] as const
+export const TABLES_SYNCHRO = ['comptes', 'mouvements', 'categories', 'operations', 'instantanes', 'budget', 'enveloppes', 'actifs', 'transactions', 'objectifs'] as const
 export type TableSynchro = (typeof TABLES_SYNCHRO)[number]
 
 export const nouvelId = () =>

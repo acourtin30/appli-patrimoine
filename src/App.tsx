@@ -3,6 +3,7 @@ import { FournisseurMasque } from './components/Montant'
 import { NavMobile, NavOrdi } from './components/Navigation'
 import Accueil from './pages/Accueil'
 import Bientot from './pages/Bientot'
+import Objectifs from './pages/Objectifs'
 import Epargne from './pages/Epargne'
 import Depenses from './pages/Depenses'
 import Categories from './pages/Categories'
@@ -12,7 +13,7 @@ import Investissements from './pages/Investissements'
 import EnveloppeInvest from './pages/EnveloppeInvest'
 import { FournisseurAjoutRapide } from './components/AjoutRapide'
 import Reglages from './pages/Reglages'
-import { IcObjectifs, IcSimulation } from './components/Icones'
+import { IcSimulation } from './components/Icones'
 import { Verrou } from './components/Verrou'
 
 export default function App() {
@@ -36,18 +37,7 @@ export default function App() {
                 <Route path="/depenses" element={<Depenses />} />
                 <Route path="/budget" element={<Budget />} />
                 <Route path="/categories" element={<Categories />} />
-                <Route
-                  path="/objectifs"
-                  element={
-                    <Bientot
-                      titre="Objectifs"
-                      couleur="#A78BFA"
-                      Icone={IcObjectifs}
-                      etape="soirée 5"
-                      texte="Tes objectifs avec leur progression, et un simulateur pour voir ce que donne ton épargne sur 1 à 30 ans."
-                    />
-                  }
-                />
+                <Route path="/objectifs" element={<Objectifs />} />
                 <Route
                   path="/simulations"
                   element={

@@ -24,11 +24,12 @@ React + Vite + TypeScript, Tailwind v4 (`@theme` dans `src/index.css`), Dexie + 
 
 | Onglet | Fichier | Contenu |
 | --- | --- | --- |
-| Accueil | `pages/Accueil.tsx` | Patrimoine net (livrets + investissements), courbe, camembert (pastille couleur + emoji, toucher une part ou une ligne la met en avant), 6 tuiles dans l'ordre des onglets : Épargne, Investissements, Dépenses, Budget du mois, puis Objectifs et Simulations ; bouton + flottant corail = saisie rapide d'une dépense (`useAjoutRapide`) |
+| Accueil | `pages/Accueil.tsx` | Patrimoine net (épargne + investissements), courbe, camembert (pastille couleur + emoji, toucher une part ou une ligne la met en avant), 6 tuiles dans l'ordre des onglets : Épargne, Investissements, Dépenses, Budget du mois, puis Objectifs et Simulations ; bouton + flottant corail = saisie rapide d'une dépense (`useAjoutRapide`) |
 | Épargne | `pages/Epargne.tsx`, `pages/Livret.tsx`, `epargne.ts` | « Épargne disponible » : livrets + comptes annexes (types `livret`, `courant`, `plateforme`, cf. `estEpargne`, comptés aussi dans le patrimoine net et le camembert). Chaque compte a sa couleur (`couleur` choisie ou `couleursComptes`, palette `PALETTE_EPARGNE` distincte des enveloppes d'investissement) et son emoji (`emoji` choisi dans la grille ou tapé librement au clavier, `premierEmoji`, sinon `emojiCompte`) ; cartes teintées, barre de répartition, sections Livrets / Comptes. Versements/retraits (+/−), courbe, mise à jour par relevé PDF |
 | Investir | `pages/Investissements.tsx`, `pages/EnveloppeInvest.tsx` | Enveloppes PEA/CTO/AV/PER/Crypto, positions, PRU, plus-value, stratégie (cibles), courbes, cours saisis à la main. Enveloppe Crypto : mise en forme dédiée (`crypto.ts` : pastille couleur par crypto, quantités en BTC/SOL à 8 décimales, « 1 BTC = … », bloc fiscal ventes de l'année vs seuil 305 € et flat tax 31,4 %, rappel 3916-bis pour plateforme étrangère, bouton Importer) |
 | Dépenses | `pages/Depenses.tsx` | Dépenses du quotidien (catégories de type `depense`) rangées par enveloppes, bouton + flottant (saisie rapide façon Dime) |
 | Budget | `pages/Budget.tsx`, `budget.ts` | Entrées fixes, charges fixes, épargne, enveloppes variables ; validité par mois (`debut`, `fin`, `exceptions`) avec choix « ce mois-ci / et les suivants / tous les mois ». Chaque groupe a sa couleur, son fond teinté et son emoji (`GROUPES`) : entrées vert `#4ADE80` (+), fixes rose `#FB7185`, épargne bleu `#38BDF8`, variables ambre `#FBBF24` (−) ; barre de répartition des entrées en haut |
+| Objectifs | `pages/Objectifs.tsx`, `objectifs.ts`, `components/Note.tsx`, `components/ChoixEmoji.tsx` | Table `objectifs` (Dexie v5, synchronisée). Un objectif `principal` « Liberté financière » : rente mensuelle visée, âge visé, année de naissance, taux unique (défaut 5 %), retrait (défaut 4 %) → capital cible, âge projeté au rythme actuel, effort mensuel pour l'âge visé, courbe par âge ; épargne mensuelle = champ saisi, sinon l'épargne prévue au budget du mois. Note « Mon plan ». Objectifs `secondaire` (étapes) : montant, date, emoji, couleur, note, `ordre` (priorité ↑↓), `sources` = comptes `c:<id>` / enveloppes `e:<id>`, en entier ou pour une part (`montant`). `suivreObjectifs` sert l'épargne mensuelle par priorité → 🟢 couvert / 🟠 en partie / 🔴 rien ou date passée ; alerte si les parts dépassent le solde d'un compte. Note : mise en forme légère (`# titre`, `- puce`, `[ ]`/`[x]` cochable sur place). Tuile accueil : âge projeté |
 | Réglages | `pages/Reglages.tsx`, `backup.ts`, `code.ts`, `components/Verrou.tsx`, `components/SaisieCode.tsx` | Prénom, export/import JSON (fusion ou remplacement), carte Sécurité : code à 4 ou 6 chiffres (voir ci-dessous) |
 
 Catégories (`categories.ts`) : types `depense` (quotidien), `fixe` (charges fixes), `revenu`, `transfert` (mis à part). Classement par mots-clés (le mot-clé doit commencer un mot ; le plus tôt dans le libellé gagne), puis code commerçant MCC, catégories par défaut à id fixe.
@@ -51,8 +52,11 @@ Le plus fiable : `npm run build && npx vite preview`, puis un script Playwright 
 
 ## Idées en attente
 
-- Page Objectifs (montant cible, date, simulateur d'intérêts composés sur 1 à 30 ans) : pour l'instant un écran « bientôt ».
 - Page Simulations (`/simulations`, tuile orange `#FB923C` à l'accueil) : écran « bientôt » pour l'instant (intérêts composés, rente, immo, cabinet).
 - Barre d'état iPhone : iOS 26 floute la zone sous l'heure (un peu au-delà de la barre d'état). Bande fixe opaque `.bande-haut` + `.pt-app` (`index.css`, appli installée seulement, safe-area + 8 / + 14 px). Alexandre trouvait trop bas à + 44 px : garder l'en-tête à hauteur de Trade Republic.
 - Récupération automatique des cours de bourse (optionnelle, service gratuit à trouver).
 - Crédits et dettes dans le patrimoine net.
+
+## Style du code
+
+Guillemets simples, pas de point-virgule, lignes longues (≈ 200). Si besoin de reformater : `npx prettier@3 --single-quote --no-semi --print-width 200 --write <fichiers>` (jamais Prettier sans ces options : il n'y a pas de fichier de configuration).
