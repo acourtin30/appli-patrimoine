@@ -56,8 +56,8 @@ export default function SimulationAvancee() {
 
       <CarteSim>
         <Titre>Épargne</Titre>
-        <Curseur libelle="Somme de départ" valeur={params.depart} min={0} max={200000} pas={1000} unite="€" montant onChange={maj('depart')} />
-        <Curseur libelle="Versement par mois" valeur={params.versement} min={0} max={5000} pas={10} unite="€" montant onChange={maj('versement')} />
+        <Curseur libelle="Somme de départ" valeur={params.depart} min={0} max={50000} pas={500} unite="€" montant onChange={maj('depart')} />
+        <Curseur libelle="Versement par mois" valeur={params.versement} min={0} max={3000} pas={50} unite="€" montant onChange={maj('versement')} />
         <Curseur libelle="Hausse des versements" valeur={params.hausse} min={0} max={10} pas={0.5} unite="%/an" onChange={maj('hausse')} aide="Ex. 2 % : tes versements suivent tes augmentations." />
         <Curseur libelle="Durée" valeur={params.duree} min={1} max={50} pas={1} unite="ans" onChange={(v) => maj('duree')(Math.max(1, Math.round(v)))} />
         <Titre>Rendement</Titre>
