@@ -60,7 +60,7 @@ Le plus fiable : `npm run build && npx vite preview`, puis un script Playwright 
 
 ## Mise en page
 
-Rien ne doit défiler horizontalement (`overflow-x` coupé sur html/body/#root et dans `Panneau`). Sur iPhone, `input[type=date]` a une largeur minimale : il est contraint dans `index.css` ; dans une grille, garder `min-w-0` sur les cellules.
+Rien ne doit défiler horizontalement (`overflow-x: hidden` sur html, `clip` sur body et #root, coupé aussi dans `Panneau`). Ne jamais remettre `hidden` sur body : avec `overscroll-behavior-y: none`, le défilement au doigt est bloqué sur Android (vérifié avec un geste tactile Playwright, appareil Pixel 7). Sur iPhone, `input[type=date]` a une largeur minimale : il est contraint dans `index.css` ; dans une grille, garder `min-w-0` sur les cellules.
 
 ## Style du code
 

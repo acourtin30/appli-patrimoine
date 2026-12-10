@@ -26,8 +26,17 @@ body,
 html,
 body {
   /* Rien ne doit pouvoir faire glisser l'appli sur les côtés */
-  overflow-x: hidden;
   overscroll-behavior-x: none;
+}
+
+html {
+  overflow-x: hidden;
+}
+
+/* « clip » et pas « hidden » sur body : avec hidden sur html ET body, body devient un conteneur de défilement ;
+   sur Android (Chrome, Honor…), avec overscroll-behavior-y: none, le doigt n'arrive plus à faire défiler la page. */
+body {
+  overflow-x: clip;
 }
 
 #root {
